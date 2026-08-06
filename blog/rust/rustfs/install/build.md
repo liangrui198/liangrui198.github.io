@@ -22,7 +22,7 @@ clone源码 https://github.com/rustfs/rustfs
 ```shell
 wsl --install -d Ubuntu-22.04
 wsl -d Ubuntu-22.04
-sudo -s  # 切换到root用户
+sudo -s  # 切换到root用户 pass:123456
 
 
 # 安装依懒工具
@@ -266,15 +266,41 @@ mc admin policy list rustfs
 ll  /data1/rustfs/.rustfs.sys/config/iam/users/{user}/identity.json/xl.meta   
 ```
 
-## 客户端使用    
-使用 MinIO Client (mc) 工具进行操作。首先，确保已经安装了 mc 客户端。如果还没有安装，可以从 MinIO 的官方网站下载并安装：https://min.io/download#/linux   
+## 客户端使用
+**RC原生客户端使用**
+https://docs.rustfs.com/en/operations/rc  
+```shell 
+rc alias set local  http://test-rustfs-1.hiido.host.int.yy.com:9000 accessrustfsadmin secretrustfsadmin
+rc alias list 
+
+# 检查服务
+rc ping local
+rc ready local
+rc admin info cluster local
+rc admin pool list local
+
+# 检查桶和对象
+rc bucket list local/
+rc object list local/my-bucket
+rc object stat local/my-bucket/hello.txt
+
+# 更多命令
+rc --help
+rc alias --help
+rc admin --help
+rc admin info --help
+rc bucket --help
+rc bucket lifecycle --help
+rc object --help
+```
+
+**使用 MinIO Client (mc) 工具进行操作。首先，确保已经安装了 mc 客户端。** https://min.io/download#/linux   
 ```shell
 curl -LO https://dl.min.io/client/mc/release/linux-amd64/mc
 chmod +x mc
 sudo mv mc /usr/local/bin/mc
 mc --version
 ```
-
 
 
 配置 RustFS 服务端地址和访问凭证：  
@@ -309,6 +335,18 @@ mc admin info --json rustfs
 
 mc admin config get rustfs scanner
 
+# 删除桶内所有数据,设置并发数
+MC_MAX_CONCURRENCY=64 mc rm --recursive --force rustfs/benchmark-bucket/
+
+
+# 格式化rustfs磁盘数据 有些.meta文件会残留
+for i in {1..12}; do
+  sudo rm -rf /data${i}/rustfs
+  sudo mkdir -p /data${i}/rustfs
+  sudo chown -R rustfs-user:rustfs-user /data${i}/rustfs
+done
+# 删除日志
+rm -rf /data/logs/rustfs/*
 
 ```
 ## 写一个读写resutfs例子

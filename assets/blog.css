@@ -398,6 +398,130 @@ pre code {
   margin-top: 0;
 }
 
+/* 大纲（outline）层级字体样式：更明显的层级区分，使用字号、颜色、左侧彩条与 hover 高亮 */
+.outline {
+  padding: 0.8em 1em;
+}
+#outline-list {
+  list-style: none;
+  margin: 0;
+  padding-left: 0.4em;
+  max-height: 56vh;
+  overflow: auto;
+}
+#outline-list li {
+  margin: 0.18em 0;
+  line-height: 1.25;
+  position: relative;
+  padding-left: 0.6em;
+}
+/* 颜色阶梯（从深到浅） */
+:root {
+  --outline-level-1: #0b3a66; /* 深蓝 */
+  --outline-level-2: #0f5a99; /* 稍浅蓝 */
+  --outline-level-3: #1976c8; /* 中蓝 */
+  --outline-level-4: #2386e0; /* 浅蓝 */
+  --outline-hover: rgba(34, 115, 207, 0.06);
+}
+
+#outline-list > li {
+  font-size: 1.02em;
+  font-weight: 700;
+  color: var(--outline-level-1);
+  padding-left: 0.6em;
+}
+#outline-list > li::before {
+  content: '';
+  position: absolute;
+  left: 0.22em;
+  top: 0.32em;
+  bottom: 0.32em;
+  width: 2px;
+  background: var(--outline-level-1);
+  opacity: 0.95;
+  border-radius: 2px;
+}
+
+#outline-list > li > ul > li,
+#outline-list > li > ol > li {
+  font-size: 0.98em;
+  font-weight: 600;
+  color: var(--outline-level-2);
+  padding-left: 0.9em;
+}
+#outline-list > li > ul > li::before,
+#outline-list > li > ol > li::before {
+  content: '';
+  position: absolute;
+  left: 0.48em;
+  top: 0.3em;
+  bottom: 0.3em;
+  width: 1.5px;
+  background: var(--outline-level-2);
+  opacity: 0.9;
+  border-radius: 2px;
+}
+
+#outline-list > li > ul > li > ul > li,
+#outline-list > li > ol > li > ol > li {
+  font-size: 0.92em;
+  font-weight: 600;
+  color: var(--outline-level-3);
+  padding-left: 1.2em;
+}
+#outline-list > li > ul > li > ul > li::before,
+#outline-list > li > ol > li > ol > li::before {
+  content: '';
+  position: absolute;
+  left: 0.85em;
+  top: 0.26em;
+  bottom: 0.26em;
+  width: 1.2px;
+  background: var(--outline-level-3);
+  opacity: 0.85;
+  border-radius: 2px;
+}
+
+#outline-list li li li li,
+#outline-list li li li li li {
+  font-size: 0.84em;
+  font-weight: 500;
+  color: var(--outline-level-4);
+  padding-left: 1.6em;
+}
+#outline-list li li li li::before,
+#outline-list li li li li li::before {
+  content: '';
+  position: absolute;
+  left: 1.25em;
+  top: 0.24em;
+  bottom: 0.24em;
+  width: 1px;
+  background: var(--outline-level-4);
+  opacity: 0.8;
+  border-radius: 2px;
+}
+
+#outline-list a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-block;
+  padding: 0.18em 0.25em;
+  border-radius: 4px;
+}
+#outline-list a:hover,
+#outline-list li:hover > a {
+  background: var(--outline-hover);
+  text-decoration: none;
+}
+
+/* 高亮当前阅读章节（如果有 JS 控制会添加 .active） */
+#outline-list .active > a {
+  background: linear-gradient(90deg, rgba(34,115,207,0.12), rgba(34,115,207,0.04));
+  border-left: 3px solid var(--outline-level-1);
+  padding-left: 0.2em;
+}
+
 /*add*/
 
 /* 浮动大纲样式 */

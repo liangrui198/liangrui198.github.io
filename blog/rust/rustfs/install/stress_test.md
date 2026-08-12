@@ -37,11 +37,11 @@ find tianmu/ -type f | wc -l
 137891
 145G    tianmu
 ```
+## 小文件目录测试
+### 小文件目录测试写
 
-## 测试写
-
-###  Write RustFs压测
-#### tensorFlow IO
+####  Write RustFs压测
+##### tensorFlow IO
 读本地/data1/test_data/tianmu目录写rustfs     
 <details class="code-collapse" markdown="1">
 <summary>RustFS 写入压测 Python 代码（默认收起，点击展开）</summary>
@@ -190,7 +190,7 @@ terminate called without an active exception
 Aborted
 ```
 
-#### boto3 AWS_S3工具
+##### boto3 AWS_S3工具
 读本地/data1/test_data/tianmu目录写rustfs   
 
 <details class="code-collapse" markdown="1">
@@ -337,7 +337,7 @@ root@test-rustfs-5:/home/liangrui06/stress# python3 boto3_raw_small_files_benchm
 
 ```
 
-#### 测试总结  
+#### 小文件目录测试总结  
 
 TensorFlow IO 每分钟http请求总数在18k左右，服务端有大量http_transport_failed，但最终于可能是重试全部上传成功。  
 ![alt text](images/08-image.png)  
@@ -643,9 +643,13 @@ To enable the following instructions: AVX2 AVX512F FMA, in other operations, reb
 <a href="https://www.min.io/blog/hdfsbenchmark#:~:text=Even%20though%20this%20step%20is%20not%20performance%2Dcritical%2C,a%20far%20cry%20from%20the%20shrinking%20Hadoop"> minio的测试 </a>   
 ![alt text](images/10-image.png)  
 
-以下是基于同一套数据集（137,891 个文件，总体积 144.52 GB，并发数 32）在 HDFS 与 RustFS 上的完整压测对比总结报告。    
+minio:对于 Terasort 算法，HDFS 生成步骤的性能比 MinIO 快 2.1 倍。对于 Sort and Wordcount 算法，HDFS 生成步骤的性能比 MinIO 快 1.9 倍    
+但是总体测试:其它环节minio比HDFS要快，以整体时间维度超过了HDFS。    
 
-**一、 压测对比数据汇总表**  
+
+以下是基于同一套数据集（137,891 个文件，总体积 144.52 GB，并发数 32）在 HDFS 与 RustFS 上的完整压测对比总结报告。    
+**一、 压测对比数据汇总表**     
+ 
 | 测试场景 | 存储后端 | 协议与写入方式 | 数据冗余模式 | 总耗时 (秒) | 平均 RPS (文件/秒) | 平均吞吐 (MB/s) | 失败数 | 性能相对基准 (以HDFS非EC为100%) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 场景 1 | HDFS | TensorFlow Native (Hadoop RPC) | 副本/非 EC (3 副本) | 980.70 | 140.60 | 150.90 | 0 | 100.0% (最快) |
@@ -674,30 +678,159 @@ TensorFlow S3 IO (54.84 RPS) 是将 C++ 的 FileSystem 抽象强行桥接到 S3 
 # 默认值太小 DEFAULT_INTERNODE_RPC_REPLAY_CACHE_CAPACITY: usize = 1_048_576;  会让http很多交互rustfs异常  
 RUSTFS_INTERNODE_RPC_REPLAY_CACHE_CAPACITY=xxx
 ```
-底版本压测遇到的问题，已提交issues,已修复。  
+低版本压测遇到的问题，已提交issues,已修复。  
 Scanner bucket cache save failed： https://github.com/rustfs/rustfs/issues/4234    
 304 Not Modified Server-side Internal Error：ttps://github.com/rustfs/rustfs/issues/4616   
 Metacache producer failed： https://github.com/rustfs/rustfs/issues/5156  
 Lock acquisition timeout for resource： https://github.com/rustfs/rustfs/issues/5506  
 
-## 测试读
+### get小文件目录测试 
+**说明:** 用python脚本去读上面写进去的数据量，发现根本读不出来，小文件太多了。只有用原生的rc客户端和hdfs客户端来做对比。  
+**脚本示例:**  
+hdfs  get目录  
+<details class="code-collapse" markdown="1">
+<summary>HDFS get目录默认收起，点击展开）</summary>
+```shell
+#!/usr/bin/env bash
+set -e
+
+# nohup ./benchmark_hdfs_cp.sh > hdfs_benchmark_cp.log 2>&1 &
+# ============================================
+echo "🚀 开始执行 hdfs cp 压测..."
+echo "------------------------------------------------------------"
+
+# 记录高精度开始时间 (秒.纳秒)
+START_TIME=$(date +%s.%N)
+
+# 执行 hdfs 命令
+hadoop fs -get -t 64 hdfs://yycluster01/rs_3_2/tensorflow_bench /data1/down/ec_hdfs_tianmu_boto3_raw
+
+# 记录高精度结束时间
+END_TIME=$(date +%s.%N)
+
+# 计算总耗时 (秒)
+ELAPSED=$(awk -v start="${START_TIME}" -v end="${END_TIME}" 'BEGIN { printf "%.2f", end - start }')
+
+# 统计下载后的本地目标目录实际字节数和文件总数
+TOTAL_BYTES=$(du -sb /data1/down/ec_hdfs_tianmu_boto3_raw | awk '{print $1}')
+TOTAL_FILES=$(find /data1/down/ec_hdfs_tianmu_boto3_raw -type f | wc -l)
+
+# 计算每秒吞吐与速率
+BYTES_PER_SEC=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", b / e }')
+MBPS=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", (b / 1024 / 1024) / e }')
+RPS=$(awk -v f="${TOTAL_FILES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", f / e }')
+TOTAL_GB=$(awk -v b="${TOTAL_BYTES}" 'BEGIN { printf "%.2f", b / 1024 / 1024 / 1024 }')
+
+echo "============================================================"
+echo "🎉 hdfs cp 下载压测完成！"
+echo "⏱️ 总耗时         : ${ELAPSED} 秒"
+echo "📂 下载文件总数   : ${TOTAL_FILES} 个"
+echo "📦 传输数据总量   : ${TOTAL_BYTES} 字节 (${TOTAL_GB} GB)"
+echo "⚡ 每秒传输字节数 : ${BYTES_PER_SEC} Bytes/s"
+echo "🚀 平均吞吐速率   : ${MBPS} MB/s"
+echo "⚡ 平均 RPS       : ${RPS} 文件/秒"
+echo "============================================================"
+```
+
+</details>
+
+执行：`./benchmark_hdfs_cp.sh`    
+```log
+output...
+============================================================
+🎉 hdfs cp 下载压测完成！
+⏱️ 总耗时         : 607.93 秒
+📂 下载文件总数   : 137891 个
+📦 传输数据总量   : 155191247371 字节 (144.53 GB)
+⚡ 每秒传输字节数 : 255278152.70 Bytes/s
+🚀 平均吞吐速率   : 243.45 MB/s
+⚡ 平均 RPS       : 226.82 文件/秒
+============================================================
+```
+**rustfs rc get目录**    
+<details class="code-collapse" markdown="1">
+<summary>rustfs rc get目录（默认收起，点击展开）</summary>
+```shell
+#!/usr/bin/env bash
+set -e
+
+# nohup ./benchmark_hdfs_cp.sh > hdfs_benchmark_cp.log 2>&1 &
+# ============================================
+echo "🚀 开始执行 hdfs cp 压测..."
+echo "------------------------------------------------------------"
+
+# 记录高精度开始时间 (秒.纳秒)
+START_TIME=$(date +%s.%N)
+
+# 执行 hdfs 命令
+hadoop fs -get -t 64 hdfs://yycluster01/rs_3_2/tensorflow_bench /data1/down/ec_hdfs_tianmu_boto3_raw
+
+# 记录高精度结束时间
+END_TIME=$(date +%s.%N)
+
+# 计算总耗时 (秒)
+ELAPSED=$(awk -v start="${START_TIME}" -v end="${END_TIME}" 'BEGIN { printf "%.2f", end - start }')
+
+# 统计下载后的本地目标目录实际字节数和文件总数
+TOTAL_BYTES=$(du -sb /data1/down/ec_hdfs_tianmu_boto3_raw | awk '{print $1}')
+TOTAL_FILES=$(find /data1/down/ec_hdfs_tianmu_boto3_raw -type f | wc -l)
+
+# 计算每秒吞吐与速率
+BYTES_PER_SEC=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", b / e }')
+MBPS=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", (b / 1024 / 1024) / e }')
+RPS=$(awk -v f="${TOTAL_FILES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", f / e }')
+TOTAL_GB=$(awk -v b="${TOTAL_BYTES}" 'BEGIN { printf "%.2f", b / 1024 / 1024 / 1024 }')
+
+echo "============================================================"
+echo "🎉 hdfs cp 下载压测完成！"
+echo "⏱️ 总耗时         : ${ELAPSED} 秒"
+echo "📂 下载文件总数   : ${TOTAL_FILES} 个"
+echo "📦 传输数据总量   : ${TOTAL_BYTES} 字节 (${TOTAL_GB} GB)"
+echo "⚡ 每秒传输字节数 : ${BYTES_PER_SEC} Bytes/s"
+echo "🚀 平均吞吐速率   : ${MBPS} MB/s"
+echo "⚡ 平均 RPS       : ${RPS} 文件/秒"
+echo "============================================================"
+
+```
+</details>
+
+执行：`./benchmark_rc_cp.sh`    
+```log
+output...
+============================================================
+🎉 rc cp 下载压测完成！
+⏱️ 总耗时         : 874.47 秒
+📂 下载文件总数   : 137891 个
+📦 传输数据总量   : 155190886923 字节 (144.53 GB)
+⚡ 每秒传输字节数 : 177468508.84 Bytes/s
+🚀 平均吞吐速率   : 169.25 MB/s
+⚡ 平均 RPS       : 157.69 文件/秒
+============================================================
+```
+
+## 单个大文件测试
+### put单个大文件
+### get单个小文件
 
 
-## minIO工具warp压测
-install warp  
+## 压测工具数据测试
+### minIO工具warp压测  
+**minIO官网测试对比HDFS数据** https://www.min.io/blog/hdfsbenchmark  
+**安装warp工具&使用**    
 ```shell
 dpkg -i warp_1.5.0_amd64.deb
 
 warp --version
 warp version v1.5.0 - ddb528b
 
+
 # 配置环境变量
 export WARP_ACCESS_KEY_ID=accessrustfsadmin
 export WARP_SECRET_ACCESS_KEY=secretrustfsadmin
 
-
+# mixed混合模式基准测试
 warp mixed \
-  --host=http://rust-work.yy.com \
+  --host=10.12.74.28 \
   --access-key="$WARP_ACCESS_KEY_ID" \
   --secret-key="$WARP_SECRET_ACCESS_KEY" \
   --obj.size=10MiB \
@@ -707,9 +840,155 @@ warp mixed \
   --insecure
 
 
+#随机文件大小
+--obj.randsize
+#固定文件大小
+--obj.size=10MiB 
+
+=======================--obj.randsize================================	
+ λ █████████████████████████████████████████████████████████████████████████ 100%
+                                                                          
+Reqs: 247242, Errs:0, Objs:247242, Bytes: 261.59GiB                       
+ -    DELETE Average: 82 Obj/s; Current 98 Obj/s, 134.6 ms/req            
+ -       GET Average: 370 Obj/s, 669.9MiB/s; Current 424 Obj/s, 758.7MiB/s
+ -       PUT Average: 123 Obj/s, 222.3MiB/s; Current 140 Obj/s, 228.9MiB/s
+ -      STAT Average: 247 Obj/s; Current 283 Obj/s, 11.8 ms/req           
+# ... 详细指标省略    
+                                                     
+=======================obj.obj.size=10MiB================================	
+ λ █████████████████████████████████████████████████████████████████████████ 100%
+                                                                                                        
+Reqs: 117119, Errs:0, Objs:117119, Bytes: 686.00GiB                                                     
+ -    DELETE Average: 39 Obj/s; Current 38 Obj/s, 172.0 ms/req                                          
+ -       GET Average: 176 Obj/s, 1760.1MiB/s; Current 165 Obj/s, 1653.9MiB/s, 165.1 ms/req, TTFB: 28.9ms
+ -       PUT Average: 59 Obj/s, 586.6MiB/s; Current 58 Obj/s, 578.5MiB/s, 479.5 ms/req, TTFB: 337.6ms   
+ -      STAT Average: 117 Obj/s; Current 107 Obj/s, 10.8 ms/req                                         
+                                                                                                        
+# ... 详细指标省略 
 ```
+### HDFS DFSIO压测
+```shell
+############################70000*10##########################################
+# mapreduce对小文件处理不是友好的，会根据文件数起map，导致分配或处理过程中timeout，因此海量小文件不适合HFDS,一方面是namenode内存受限，在task处理上小文件过多，也会对计算造成影响。
+hadoop jar /usr/local/hadoop-3.2.4/share/hadoop/mapreduce/hadoop-mapreduce-client-jobclient-3.2.4-tests.jar TestDFSIO \
+  -D mapreduce.map.memory.mb=4096 \
+  -D mapreduce.map.java.opts="-Xmx4096m" \
+  -D mapreduce.task.io.sort.mb=512 \
+  -write -nrFiles 70000 -fileSize 10    -resFile /tmp/readTestDFSIO_10MB_results.log
+
+############################700*1024##########################################
+hadoop jar /usr/local/hadoop-3.2.4/share/hadoop/mapreduce/hadoop-mapreduce-client-jobclient-3.2.4-tests.jar TestDFSIO \
+  -D mapreduce.map.memory.mb=2048 \
+  -D mapreduce.map.java.opts="-Xmx2048m" \
+  -D mapreduce.task.io.sort.mb=512 \
+  -write -nrFiles 700 -fileSize 1024    -resFile /tmp/readTestDFSIO_10MB_results.log
+
+# ... 输出省略 ...
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO: ----- TestDFSIO ----- : write
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:             Date & time: Tue Aug 11 18:15:27 CST 2026
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:         Number of files: 700
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:  Total MBytes processed: 716800
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:       Throughput mb/sec: 35.13
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:  Average IO rate mb/sec: 52.49
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:   IO rate std deviation: 39.55
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO:      Test exec time sec: 808.31
+2026-08-11 18:15:27,063 INFO fs.TestDFSIO: 
+
+# 糊略计算总体的Throughput，上面的Throughput mb/sec: 35.13是单个map的吞吐量。
+# 因为dfsio测试模型和warp测试模型不同，不能直接对比。但可以估算大致的吞吐量：
+716800 MiB / 808.31 s ≈ 886.8 MiB/s
+############################70*10240##########################################
+hadoop jar /usr/local/hadoop-3.2.4/share/hadoop/mapreduce/hadoop-mapreduce-client-jobclient-3.2.4-tests.jar TestDFSIO \
+  -D mapreduce.map.memory.mb=4096 \
+  -D mapreduce.map.java.opts="-Xmx4096m" \
+  -D mapreduce.task.io.sort.mb=512 \
+  -write -nrFiles 70 -fileSize 10240    -resFile /tmp/readTestDFSIO_10MB_results.log
+
+# ... 输出省略 ...
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO: ----- TestDFSIO ----- : write
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:             Date & time: Tue Aug 11 18:36:39 CST 2026
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:         Number of files: 70
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:  Total MBytes processed: 716800
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:       Throughput mb/sec: 34.71
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:  Average IO rate mb/sec: 35.58
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:   IO rate std deviation: 6.24
+2026-08-11 18:36:39,573 INFO fs.TestDFSIO:      Test exec time sec: 704.99
+
+# 因为dfsio测试模型和warp测试模型不同，不能直接对比。但可以估算大致的吞吐量：
+# 总体计算 Average IO rate mb/sec，因为70个是并行的
+Throughput mb/sec:=(35.58*70)=2490.6
+# 糊略计算总体的Throughput mb/sec，这里的时间包含map起动时间和app起动时间，关闭时间。
+716800/704.99≈1007.8MiB/s
 
 
+# 读测试
+hadoop jar /usr/local/hadoop-3.2.4/share/hadoop/mapreduce/hadoop-mapreduce-client-jobclient-3.2.4-tests.jar TestDFSIO \
+  -D mapreduce.map.memory.mb=4096 \
+  -D mapreduce.map.java.opts="-Xmx4096m" \
+  -D mapreduce.task.io.sort.mb=512 \
+  -read -nrFiles 70 -fileSize 10240 -resFile /tmp/wirteTestDFSIO_10MB_results.log
+  ...
+2026-08-12 10:27:06,963 INFO fs.TestDFSIO: ----- TestDFSIO ----- : read
+2026-08-12 10:27:06,963 INFO fs.TestDFSIO:             Date & time: Wed Aug 12 10:27:06 CST 2026
+2026-08-12 10:27:06,963 INFO fs.TestDFSIO:         Number of files: 70
+2026-08-12 10:27:06,963 INFO fs.TestDFSIO:  Total MBytes processed: 716800
+2026-08-12 10:27:06,964 INFO fs.TestDFSIO:       Throughput mb/sec: 25.5
+2026-08-12 10:27:06,964 INFO fs.TestDFSIO:  Average IO rate mb/sec: 27.14
+2026-08-12 10:27:06,964 INFO fs.TestDFSIO:   IO rate std deviation: 6.49
+2026-08-12 10:27:06,964 INFO fs.TestDFSIO:      Test exec time sec: 982.15
+
+# 总体计算 Average IO rate mb/sec，因为70个是并行的
+Throughput mb/sec:=(27.14*70)≈1899.8MiB/s
+# 糊略计算总体的Throughput mb/sec，这里的时间包含map起动时间和app起动时间，关闭时间。
+716800/982.15≈729.82MiB/s
+
+```
+### 工具压测结论
+本次对比可以作为 RustFS S3 与 HDFS 存储吞吐的粗略参考，但不能视为严格的同条件基准测试，原因是两边的压测模型不同：
+
+RustFS 使用 Warp mixed，PUT、GET、STAT、DELETE 混合执行。  
+HDFS 使用 TestDFSIO，写入和读取分成两个独立 Job。  
+Warp 的 --concurrent=32 是所有操作共享的总并发，不是 32 个 PUT 加 32 个 GET。  
+TestDFSIO 使用 MapReduce，一个文件对应一个 Map Task；70 个文件大约对应 70 个 Map，但实际运行并发受 YARN 资源限制。  
+Warp 固定运行 5 分钟；TestDFSIO 按任务完成时间结束，包含 Job、Application、Map 启动和回收开销。  
+
+**核心指标对比**  
+
+| 系统和模式 | 操作 | 数据规模 | 统计吞吐 | 按总数据量/Job时间计算 |
+| --- | --- | ---: | ---: | ---: |
+| RustFS Warp 固定大小 | PUT | 约 172GiB | 586.6MiB/s | 约 586.6MiB/s |
+| RustFS Warp 固定大小 | GET | 约 516GiB | 1760.1MiB/s | 约 1760.1MiB/s |
+| RustFS Warp 固定大小 | PUT+GET | 686GiB | 2346.7MiB/s | 约 2346.7MiB/s |
+| RustFS Warp 随机大小 | PUT | 约 65GiB | 222.3MiB/s | 约 222.3MiB/s |
+| RustFS Warp 随机大小 | GET | 约 196GiB | 669.9MiB/s | 约 669.9MiB/s |
+| RustFS Warp 随机大小 | PUT+GET | 261.59GiB | 892.2MiB/s | 约 892.2MiB/s |
+| HDFS TestDFSIO，700×1GiB | WRITE | 700GiB | 35.13MiB/s* | 886.8MiB/s |
+| HDFS TestDFSIO，70×10GiB | WRITE | 700GiB | 34.71MiB/s* | 1007.8MiB/s |
+| HDFS TestDFSIO，70×10GiB | READ | 700GiB | 25.50MiB/s* | 729.8MiB/s |
+
+* TestDFSIO 输出的 Throughput mb/sec 和 Average IO rate mb/sec 是 Map Task 内部统计值，不能直接当成整个 Job 的总吞吐。这里的 886.8、1007.8、729.8MiB/s 是根据总数据量除以 Job 执行时间得到的粗略墙钟吞吐。
+这说明： 
+* Map Task 总数不等于实际并发数；
+* Pending 的 Task 尚未运行；
+* Running 数量会随时间动态变化；
+* 不同 Task 的 I/O 时间不同；
+* 一部分 Map 可能已经结束，另一部分才开始。
+
+### 粗略对比
+**在本次测试条件下：**   
+* HDFS 写入墙钟吞吐约为 888~1008MiB/s；
+* HDFS 读取墙钟吞吐约为 730MiB/s；
+* RustFS Warp 固定对象 PUT 为 586.6MiB/s；
+* RustFS Warp 固定对象 GET 为 1760.1MiB/s；
+* RustFS Warp 随机大小 PUT 为 222.3MiB/s；
+* RustFS Warp 随机大小 GET 为 669.9MiB/s。
+
+**因此只能得出以下粗略结论：**  
+1.在当前测试条件下，HDFS 的独立写入 Job 墙钟吞吐高于 Warp mixed 模式中的 PUT 吞吐。  
+2.RustFS Warp 固定大小模式的 GET 吞吐高于 HDFS TestDFSIO 读取 Job 的墙钟吞吐。  
+3.Warp 随机大小模式的 PUT/GET 吞吐均低于固定 10MiB 模式，说明对象大小分布和请求数对结果影响明显。  
+4.HDFS 的 Map 内部估算吞吐与 Warp 的单项吞吐接近，但考虑 Job 启动、调度和收尾后，整体墙钟吞吐会明显降低。  
+5.当前结果适合做工程上的量级参考，不适合据此直接得出 RustFS 与 HDFS 的绝对性能排名。  
 
 
 <div class="post-date">

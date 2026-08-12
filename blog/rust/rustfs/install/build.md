@@ -271,6 +271,7 @@ ll  /data1/rustfs/.rustfs.sys/config/iam/users/{user}/identity.json/xl.meta
 https://docs.rustfs.com/en/operations/rc  
 ```shell 
 rc alias set local  http://test-rustfs-1.hiido.host.int.yy.com:9000 accessrustfsadmin secretrustfsadmin
+rc alias set lvs  http://10.12.74.28:80 accessrustfsadmin secretrustfsadmin
 rc alias list 
 
 # 检查服务

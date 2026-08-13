@@ -1,17 +1,46 @@
 ---
 layout: default
-title:  rustfs install
+title:  rustfs vs hdfs
 author: liangrui
-description: "rustfs build and install" 
-keywords: rustfs  build
-date: 2026-07-20
+description: "rustfs vs hdfs测试对比" 
+keywords: rustfs vs hdfs,rustfs,hdfs,rustfs vs hdfs,rustfs 比 hfds
+date: 2026-08-13
 ---
 
 
 # rustFS和HDFS的压测
-主要是想看tensorFlow在rustFS和HDFS上的性能差异。 
-环境:ubuntu22.04
+主要是想看rustFS和HDFS上的性能差异。   
+环境:ubuntu16.04（hdfs） 和 ubuntu22.04(rustfs)  
+磁盘：机械硬盘   
 
+**测试总结：**        
+在纯粹的读写性能上，对象存储（如 AWS S3）并没有比 HDFS 更优秀，甚至在绝大多数大数据吞吐和延迟场景下，它的读写速度比 HDFS 更慢。 
+如果不考虑小文件对 NameNode 的压力，也不考虑云原生的弹性扩展，高并发访问场景，仅仅在物理机集群上对比纯粹的读写 IO 性能，HDFS 完胜对象存储。对象存储的流行，是因为它用可接受的性能损失，换取了高可用、低成本、免运维和无限扩容的巨大商业优势。
+
+**性能优势：对象存储的“王牌领域”**  
+海量小文件,高吞吐顺序读写,存算分离架构，新硬件加持，云原生架构。  
+
+
+**为什么现代对象存储实现了性能“反超”？**   
+* 既然对象存储有这些劣势，为什么现在很多企业在压测现代对象存储引擎（例如 MinIO 或者是底层用 Rust、C++ 编写的新一代分布式存储）时，发现它的吞吐量甚至超过了 HDFS？    
+因为时代变了，硬件和并发模型变了。 
+* 硬件换代，HDFS 遭遇“引擎锁死”： HDFS 是 Java 时代设计的产物。当底层硬件全面换成 NVMe 固态硬盘和 100GbE 网络时，单块 NVMe 的 IOPS 就能轻松上百万。此时，HDFS 的瓶颈不再是磁盘，而是 JVM 的垃圾回收（GC）、锁竞争以及繁重的线程切换。HDFS 无法跑满现代硬件的极限。 
+* 无锁架构与极低系统开销： 现代对象存储引擎往往采用 Rust、Go 或 C++ 编写，绕过了 JVM 的负担。结合异步 I/O（如 io_uring、epoll），它们能够极致压榨 NVMe 和万兆网卡的性能。  
+* 高并发下的火力全开： 对象存储的设计哲学是“大力出奇迹”。它可能单线程读写一条数据的延迟比 HDFS 高，但在进行高并发基准测试（例如开启 32 个、100 个并发线程）同时发请求时，对象存储扁平化的架构和无状态的 HTTP 网关能够水平扩展，总吞吐量（Throughput）和 IOPS 会呈现惊人的线性增长。  
+* 存算分离下的网络进化： 随着数据中心内部 25G/100G 网络的普及，甚至是 RDMA 技术的落地，对象存储由于网络传输带来的延迟劣势正在被极大地抹平。“数据本地性”在现代超高速网络面前，已经不再是不可逾越的护城河。   
+
+| 核心维度 | HDFS | 现代对象存储 |
+| --- | --- | --- |
+| 单线程顺序吞吐 | 极高（尤其命中本地性时） | 略低（受限于网络和 HTTP 协议） |
+| 超高并发吞吐 | 受限于 JVM 与 NameNode 锁竞争 | 极高（无状态网关，极易水平扩展） |
+| 元数据操作 (List) | 极快 (全内存目录树) | 依赖底层 KV 引擎，结构复杂时存在延迟 |
+| 硬件压榨能力 | 较差 (无法完全吃透 NVMe) | 极强 (结合异步 I/O 直接打满网卡/磁盘) |
+| 修改操作 | 支持 Append | 仅支持覆盖重写 (Immutable) |
+
+**结论：** 
+如果你的集群还是普通的机械硬盘 + 千兆网络，HDFS 依然是处理大文件批处理的性能王者。  
+但如果你的底座已经升级到了 NVMe 阵列、万兆以上网络，并且使用了高度异步、非 Java 语言编写的现代对象存储引擎，那么在高并发和聚合吞吐量上，对象存储确实能展现出比 HDFS 更强大的压倒性优势。  
+NVMe 阵列：是指将多块基于 NVMe 协议的高性能固态硬盘（SSD）通过 RAID 技术或软件定义存储（SDS）整合在一起，形成的一个具备超高吞吐、超低延迟和高可靠性的统一存储池。  
 
 ## 环境安装
 ```shell
@@ -749,7 +778,7 @@ output...
 ```
 **rustfs rc get目录**    
 <details class="code-collapse" markdown="1">
-<summary>rustfs rc get目录（默认收起，点击展开）</summary>
+<summary>rustfs rc get目录</summary>
 ```shell
 #!/usr/bin/env bash
 set -e
@@ -809,8 +838,175 @@ output...
 ```
 
 ## 单个大文件测试
+测试描述：针对一个文件的测试比较，用各自的官方提供的客户端进行put get，对比时间,。
+每个测试都跑了3次，时间相差不多，随机取的一组测试output。    
+文件大小：119.47 GiB
+环境:客户端环境一致,服务端硬件一致。   
+磁盘格式：ext4（hdfs） VS XFS(rustfs)  
+
+
+测试脚本示例：
+<details class="code-collapse" markdown="1">
+<summary>rustfs rc put|get目录（默认收起，点击展开）</summary>
+```shell
+#!/usr/bin/env bash
+set -e
+# nohup ./benchmark_rc_put.sh > benchmark_rc_get.log 2>&1 &
+
+# 文件信息
+# 128276262889 Jul 21 18:33 part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
+TOTAL_BYTES=128276262889
+TOTAL_FILES=1
+# ============================================
+echo "🚀 开始执行 rc put | get  测试..."
+echo "------------------------------------------------------------"
+
+# 记录高精度开始时间 (秒.纳秒)
+START_TIME=$(date +%s.%N)
+
+# 执行 put 命令
+#rc put   /data1/test_data/dt=20251019/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000 lvs/benchmark-bucket/bigfile/
+rc get   lvs/benchmark-bucket/bigfile/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000  /data1/test_data/rc/
+# 记录高精度结束时间
+END_TIME=$(date +%s.%N)
+
+# 计算总耗时 (秒)
+ELAPSED=$(awk -v start="${START_TIME}" -v end="${END_TIME}" 'BEGIN { printf "%.2f", end - start }')
+
+# 计算每秒吞吐与速率
+BYTES_PER_SEC=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", b / e }')
+MBPS=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", (b / 1024 / 1024) / e }')
+RPS=$(awk -v f="${TOTAL_FILES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", f / e }')
+
+echo "============================================================"
+echo "🎉 done 完成！"
+echo "⏱️ 总耗时         : ${ELAPSED} 秒"
+echo "📂 文件总数   : 1 个"
+echo "⚡ 每秒传输字节数 : ${BYTES_PER_SEC} Bytes/s"
+echo "🚀 平均吞吐速率   : ${MBPS} MB/s"
+echo "============================================================"
+```
+</details>
+
 ### put单个大文件
-### get单个小文件
+
+```output
+# hdfs put
+============================================================
+🎉 hdfs put 完成！
+⏱️ 总耗时         : 515.42 秒
+📂 下载文件总数   : 1 个
+⚡ 每秒传输字节数 : 248877154.34 Bytes/s
+🚀 平均吞吐速率   : 237.35 MB/s
+
+
+# hdfs ec put
+🚀 开始执行 hdfs ec put 测试...
+------------------------------------------------------------
+2026-08-13 14:57:07,213 WARN erasurecode.ErasureCodeNative: ISA-L support is not available in your platform... using builtin-java codec where applicable
+============================================================
+🎉 hdfs put 完成！
+⏱️ 总耗时         : 935.89 秒
+📂 下载文件总数   : 1 个
+⚡ 每秒传输字节数 : 137063397.29 Bytes/s
+🚀 平均吞吐速率   : 130.71 MB/s
+⚡ 平均 RPS       : 0.00 文件/秒
+============================================================
+
+# rc put
+🚀 开始执行 rc put  测试...
+------------------------------------------------------------
+/data1/test_data/dt=20251019/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000 -> lvs/benchmark-bucket/bigfile/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000 (119.47 GiB)
+============================================================
+🎉 done 完成！
+⏱️ 总耗时         : 3955.16 秒
+📂 文件总数   : 1 个
+⚡ 每秒传输字节数 : 32432635.57 Bytes/s
+🚀 平均吞吐速率   : 30.93 MB/s
+============================================================
+
+
+</details>
+
+```
+
+### get单个大文件
+```output
+# hdfs get
+🚀 开始执行 hdfs get 测试...
+------------------------------------------------------------
+============================================================
+🎉 hdfs get 完成！
+⏱️ 总耗时         : 903.63 秒
+📂 下载文件总数   : 1 个
+⚡ 每秒传输字节数 : 141956622.61 Bytes/s
+🚀 平均吞吐速率   : 135.38 MB/s
+============================================================
+
+# hdfs ec get
+🚀 开始执行 hdfs  ec get 测试...
+------------------------------------------------------------
+2026-08-13 15:15:07,427 WARN erasurecode.ErasureCodeNative: ISA-L support is not available in your platform... using builtin-java codec where applicable
+============================================================
+🎉 hdfs get 完成！
+⏱️ 总耗时         : 443.69 秒
+📂 下载文件总数   : 1 个
+⚡ 每秒传输字节数 : 289112359.73 Bytes/s
+🚀 平均吞吐速率   : 275.72 MB/s
+⚡ 平均 RPS       : 0.00 文件/秒
+============================================================
+
+# rc get
+🚀 开始执行 rc get  测试...
+------------------------------------------------------------
+lvs/benchmark-bucket/bigfile/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000 -> /data1/test_data/rc/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000 (119.47 GiB)
+============================================================
+🎉 done 完成！
+⏱️ 总耗时         : 425.51 秒
+📂 文件总数   : 1 个
+⚡ 每秒传输字节数 : 301464743.22 Bytes/s
+🚀 平均吞吐速率   : 287.50 MB/s
+============================================================
+
+
+```
+### 单个文件测试总结
+本次使用同一客户端环境，对一个大小为 128,276,262,889 Bytes（约 119.47 GiB）的大文件分别执行 HDFS 与 RustFS 上传、下载测试。吞吐量按文件有效字节数除以命令墙钟时间计算。  
+
+文件上传和下载信息一致    
+```shell
+du -sh   /data1/test_data/*/* | head
+120G    /data1/test_data/dt=20251019/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000  
+120G    /data1/test_data/ec_hdfs/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
+120G    /data1/test_data/hdfs/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
+120G    /data1/test_data/rc/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
+```
+***PUT 对比***  
+| 存储方式 | 总耗时 | 平均吞吐 | 相对最快 |
+| --- | ---: | ---: | --- |
+| HDFS 三副本 | 515.42 秒 | 237.35 MiB/s | 1.00 倍 |
+| HDFS EC | 935.89 秒 | 130.71 MiB/s | 慢 1.82 倍 |
+| RustFS（rc put） | 3955.16 秒 | 30.93 MiB/s | 慢 7.67 倍 |
+
+**GET 对比**  
+| 存储方式 | 总耗时 | 平均吞吐 | 相对最快 |
+| --- | ---: | ---: | --- |
+| RustFS（rc get）|	425.51 秒 |	287.50 MiB/s |	1.00 倍 |
+| HDFS EC |	443.69 秒 |	275.72 MiB/s |	慢 1.04 倍 |
+| HDFS 三副本 |	903.63 秒 |	135.38 MiB/s |	慢 2.12 倍 |
+
+
+**结果分析**
+1. 写入：三副本最快，EC 次之，RustFS 明显落后，上面也提到对象存储写数据慢是因为上面忆提过:在生成阶段，S3 协议暂存提交器处于劣势。  
+2. 读取：RustFS 与 EC 接近，三副本最慢 。
+三副本读取本应无需解码而最快，实测却只有 135.38 MiB/s，仅为 EC 的 49%。这符合 HDFS 连续布局（contiguous）单流读取的特征：客户端顺序读取约：119.47 GiB / 128 MiB ≈ 956 个 Block  
+
+三副本是连续布局，一个 Block 完整存在一台 DataNode 的一块盘上。顺序读一个大文件时，同一时刻基本只有一个 Block 在传输。  
+
+RustFS 的 287.50 MiB/s 与 EC 基本处于同一水平，仅高 4.3%。RustFS 客户端对大对象可能使用多 Range 并发下载，服务端也从多块盘并行读取分片，这与 EC 的并行读机制类似。是否确实并发下载，需要核对 rc 的并发与分片配置及服务端请求记录。  
+
+
+
 
 
 ## 压测工具数据测试
@@ -994,7 +1190,7 @@ Warp 固定运行 5 分钟；TestDFSIO 按任务完成时间结束，包含 Job�
 <div class="post-date">
   <span class="calendar-icon">📅</span>
   <span class="date-label">发布：</span>
-  <time datetime="2026-07-20" class="date-value">2026-07-20</time>
+  <time datetime="2026-08-13" class="date-value">2026-08-13</time>
 </div>
 
 <div class="outline" style="background:#f6f8fa;padding:1em 1.5em 1em 1.5em;margin-bottom:2em;border-radius:8px;">
@@ -1003,12 +1199,12 @@ Warp 固定运行 5 分钟；TestDFSIO 按任务完成时间结束，包含 Job�
 </div>
 
 <!--菜单栏-->
-  <nav class="blog-nav">
+ <nav class="blog-nav">
     <button class="collapse-btn" onclick="toggleBlogNav()">☰</button>
     {% include blog_navigation.html items=site.data.blog_navigation %}
  </nav>
 
- <script src="/assets/blog.js"></script>
+<script src="/assets/blog.js"></script>
 <link rel="stylesheet" href="/assets/blog.css">
 <!--评论区-->
 <div id="giscus-comments" style="max-width:900px;margin:2em auto 0 auto;padding:0 1em;"></div>

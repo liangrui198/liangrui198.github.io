@@ -100,9 +100,15 @@ document.addEventListener('DOMContentLoaded', function() {
     var el = header.nextElementSibling;
     var hdrLevel = /^H([1-6])$/i.test(header.tagName) ? parseInt(header.tagName.charAt(1), 10) : 0;
     while (el) {
+      // 如果遇到新的标题，且层级不高于当前标题，则停止收集
       if (el.tagName && /^H[1-6]$/i.test(el.tagName)) {
         var curLevel = parseInt(el.tagName.charAt(1), 10);
         if (curLevel <= hdrLevel) break;
+      }
+      // 防止把页面布局元素（侧栏、浮动大纲、评论容器等）纳入折叠范围
+      var tag = (el.tagName || '').toUpperCase();
+      if (tag === 'NAV' || tag === 'ASIDE' || el.classList && (el.classList.contains('blog-nav') || el.classList.contains('outline') || el.classList.contains('floating-outline') || el.id === 'giscus-comments')) {
+        break;
       }
       content.push(el);
       el = el.nextElementSibling;
@@ -114,14 +120,25 @@ document.addEventListener('DOMContentLoaded', function() {
   var headings = document.querySelectorAll('article h2, article h3, article h4, .post-content h2, .post-content h3, .post-content h4, .blog-content h2, .blog-content h3, .blog-content h4');
   headings.forEach(function(h) {
     var content = getFoldContent(h);
-    if (content.length) {
+      if (content.length) {
       h.classList.add('fold-title');
-      content.forEach(function(e){ e.classList.add('fold-content'); });
+      // 过滤掉任何布局元素，避免干扰侧栏/大纲等
+      var filtered = content.filter(function(e){
+        if (!e) return false;
+        var t = (e.tagName||'').toUpperCase();
+        if (t === 'NAV' || t === 'ASIDE') return false;
+        if (e.classList && (e.classList.contains('blog-nav') || e.classList.contains('outline') || e.classList.contains('floating-outline') || e.id === 'giscus-comments')) return false;
+        return true;
+      });
+      filtered.forEach(function(e){ e.classList.add('fold-content'); });
+      // 清理可能误加在布局上的 fold-content
+      content.forEach(function(e){ if (e && e.classList && (e.classList.contains('blog-nav') || e.classList.contains('outline') || e.classList.contains('floating-outline'))) { e.classList.remove('fold-content'); } });
       h.style.cursor = 'pointer';
       h.addEventListener('click', function() {
-        var collapsed = !h.classList.contains('collapsed');
-        content.forEach(function(e){ e.classList.toggle('collapsed', collapsed); });
-        h.classList.toggle('collapsed', collapsed);
+        var collapsed = !h.classList.contains('fold-collapsed');
+        // 仅对过滤后的内容切换折叠状态
+        filtered.forEach(function(e){ e.classList.toggle('fold-collapsed', collapsed); });
+        h.classList.toggle('fold-collapsed', collapsed);
       });
     }
   });
@@ -213,26 +230,7 @@ function toggleBlogNav() {
   }
 }
 
-// 如果没有固定切换按钮，就创建一个，确保折叠后仍可恢复侧栏
-document.addEventListener('DOMContentLoaded', function () {
-  if (!document.querySelector('.nav-toggle-fixed')) {
-    const btn = document.createElement('button');
-    btn.className = 'nav-toggle-fixed';
-    btn.type = 'button';
-    btn.title = '切换侧栏';
-    btn.innerText = '☰';
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      toggleBlogNav();
-    });
-    const nav = document.querySelector('.blog-nav');
-    if (nav && nav.parentNode) {
-      nav.parentNode.insertBefore(btn, nav.nextSibling);
-    } else {
-      document.body.appendChild(btn);
-    }
-  }
-});
+// 注：固定切换按钮已移除，保留原有侧栏切换逻辑（`toggleBlogNav()`）以供页面控件使用
 
 
 // 浮动大纲：把页面内 .outline 转为右侧可收起/展开的浮动菜单（会克隆原 ul，保留原位置以防兼容问题）
@@ -278,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function() {
   // 克隆原 ul，避免移动 DOM 导致页面布局变更
   var cloned = srcUl.cloneNode(true);
   // 给克隆的链接加上平滑滚动处理
-  cloned.querySelectorAll('a').forEach(function(a) {
+        cloned.querySelectorAll('a').forEach(function(a) {
     a.addEventListener('click', function(e) {
       var href = a.getAttribute('href') || '';
       if (href.charAt(0) === '#') {
@@ -289,7 +287,21 @@ document.addEventListener('DOMContentLoaded', function() {
           target.scrollIntoView({ behavior: 'smooth', block: 'start' });
           try { history.replaceState(null, null, '#' + id); } catch (err) {}
         }
-        // 小屏幕上点击后自动收起（可选）
+
+        // 仅在小屏或侧栏处于 overlay 打开的情况下收起左侧导航，避免在桌面强制隐藏侧栏
+        var blogNav = document.querySelector('.blog-nav');
+        var isSmall = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
+        if ((isSmall || document.body.classList.contains('blog-nav-open')) && blogNav && !blogNav.classList.contains('collapsed')) {
+          blogNav.classList.add('collapsed');
+          document.body.classList.add('blog-nav-collapsed');
+          localStorage.setItem('blogNavCollapsed', '1');
+          if (document.body.classList.contains('blog-nav-open')) {
+            document.body.classList.remove('blog-nav-open');
+            localStorage.removeItem('blogNavOpen');
+          }
+        }
+
+        // 小屏幕上点击后自动收起浮动大纲
         if (window.matchMedia && window.matchMedia('(max-width:900px)').matches) {
           floatWrap.classList.add('collapsed');
           localStorage.setItem('outlineCollapsed', '1');
@@ -391,3 +403,33 @@ function insertGiscusComment(containerId) {
     script.async = true;
     container.appendChild(script);
 }
+
+// 保证当前激活菜单在页面加载时可见（全局回退，防止某些页面状态未恢复）
+document.addEventListener('DOMContentLoaded', function() {
+  try {
+    var activeLink = document.querySelector('.blog-nav-link.active');
+    if (activeLink) {
+      var parent = activeLink.parentNode;
+      while (parent && parent.classList) {
+        var submenu = parent.querySelector('.submenu');
+        var btn = parent.querySelector('.toggle-btn');
+        if (submenu && btn) {
+          submenu.classList.remove('collapsed');
+          btn.classList.add('open');
+        }
+        parent = parent.parentNode.closest && parent.parentNode.closest('.blog-nav-item');
+      }
+
+      // 如果侧栏被折叠，恢复显示（以便当前页面能看到菜单）
+      var blogNav = document.querySelector('.blog-nav');
+      if (blogNav && blogNav.classList.contains('collapsed')) {
+        blogNav.classList.remove('collapsed');
+        document.body.classList.remove('blog-nav-collapsed');
+        try { localStorage.removeItem('blogNavCollapsed'); } catch(e){}
+      }
+    }
+  } catch (e) {
+    // 安全容错：不影响其他功能
+    console.warn('restore active menu failed', e);
+  }
+});

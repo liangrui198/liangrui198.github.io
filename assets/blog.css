@@ -119,36 +119,7 @@ body {
   visibility: visible;
 }
 
-/* 固定的侧栏切换按钮（始终在页面左上角可见，以便恢复侧栏） */
-.nav-toggle-fixed {
-  position: fixed;
-  left: 6px;
-  top: 8px;
-  width: 36px;
-  height: 36px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  color: #333;
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-  z-index: 1101;
-  cursor: pointer;
-  font-size: 18px;
-  border: none;
-}
-
-@media (max-width:900px) {
-  /* 小屏不显示这个固定按钮（使用原有小屏打开逻辑） */
-  .nav-toggle-fixed { display: none !important; }
-}
-
-/* 折叠状态显示固定按钮（桌面） */
-body.blog-nav-collapsed .nav-toggle-fixed,
-.blog-nav.collapsed + .nav-toggle-fixed {
-  display: flex;
-}
+/* 固定切换按钮样式已移除（由页面内控件负责切换侧栏） */
 
 /* 页面主内容为常见容器选择器，留出侧边栏宽度 */
 main, .content, .site-main, .post, .page-content {
@@ -195,10 +166,10 @@ body.blog-nav-collapsed .page-content {
 }
 .blog-content {
   flex: 1;
-  margin-left: 240px;
-  max-width: 900px;
+  margin-left: 0;      /* 去掉多余的内部左边距，让正文靠近侧栏 */
+  max-width: 1200px;   /* 扩展正文最大宽度以填充可用空间 */
   transition: margin-left 0.2s;
-  font-size: 0.85em;
+  font-size: 0.95em;
 }
 .blog-nav.collapsed ~ .blog-content {
   margin-left: 60px;
@@ -219,7 +190,7 @@ body.blog-nav-collapsed .page-content {
 }
 /* 让.wrapper更宽 */
 .wrapper {
-  max-width: 1200px !important;
+  max-width: 1400px !important; /* 更宽的容器，减少左右空白 */
   margin-left: auto;
   margin-right: auto;
 }
@@ -252,12 +223,13 @@ th {
   font-size: 0.9em;
   transition: transform 0.2s;
 }
-.fold-title.collapsed::before {
+.fold-title.fold-collapsed::before {
   transform: rotate(-90deg);
 }
 .fold-content {
   margin-left: 1em;
 }
+.fold-content.fold-collapsed { display: none; }
 .fold-content.collapsed {
   display: none;
 }
@@ -648,6 +620,17 @@ article, .post-content, .post, main {
   margin-top: 0;
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
+}
+
+/* 避免顶栏标题被固定侧栏遮挡：在宽屏下为 header 添加左边距，和侧栏宽度保持一致 */
+@media (min-width: 900px) {
+  .site-header, .page-header, header {
+    margin-left: 260px; /* 与 .blog-nav 宽度保持一致 */
+  }
+}
+
+@media (max-width: 900px) {
+  .site-header, .page-header, header { margin-left: 0; }
 }
 
 /* 针对移动端进一步收紧 */

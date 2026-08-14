@@ -10,7 +10,8 @@ date: 2026-08-13
 
 # rustFs和HDFS的压测
 主要是想看rustFS和HDFS上的性能差异。   
-环境:ubuntu16.04（hdfs） 和 ubuntu22.04(rustfs)  
+环境(hdfs 3.1.1): ubuntu16.04 disk(7TB)*12  datanode节点：4
+环境(rustfs 1.0.0-beta.12): ubuntu22.04  disk(7TB)*12 节点：4
 磁盘：机械硬盘   
 
 **测试总结：**        

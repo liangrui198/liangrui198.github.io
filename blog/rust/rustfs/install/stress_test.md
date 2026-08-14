@@ -28,6 +28,7 @@ date: 2026-08-13
 * 无锁架构与极低系统开销： 现代对象存储引擎往往采用 Rust、Go 或 C++ 编写，绕过了 JVM 的负担。结合异步 I/O（如 io_uring、epoll），它们能够极致压榨 NVMe 和万兆网卡的性能。  
 * 高并发下的火力全开： 对象存储的设计哲学是“大力出奇迹”。它可能单线程读写一条数据的延迟比 HDFS 高，但在进行高并发基准测试（例如开启 32 个、100 个并发线程）同时发请求时，对象存储扁平化的架构和无状态的 HTTP 网关能够水平扩展，总吞吐量（Throughput）和 IOPS 会呈现惊人的线性增长。  
 * 存算分离下的网络进化： 随着数据中心内部 25G/100G 网络的普及，甚至是 RDMA 技术的落地，对象存储由于网络传输带来的延迟劣势正在被极大地抹平。“数据本地性”在现代超高速网络面前，已经不再是不可逾越的护城河。   
+<a href="https://docs.rustfs.com/en/installation/requirement/checklists/hardware-checklists">RustFs硬件选择建议</a>
 
 | 核心维度 | HDFS | 现代对象存储 |
 | --- | --- | --- |
@@ -67,9 +68,13 @@ find tianmu/ -type f | wc -l
 145G    tianmu
 ```
 ## 小文件目录测试
-### 小文件目录测试写
+### (写)小文件目录测试
 
 ####  Write RustFs压测
+上传文件不要用tensorFlow_io.write_file 它会在内部使用object_list,小文件过多会频繁的调用object_list接口  
+默认值太小 DEFAULT_INTERNODE_RPC_REPLAY_CACHE_CAPACITY: usize = 1_048_576;  会让http很多交互rustfs异常    
+RUSTFS_INTERNODE_RPC_REPLAY_CACHE_CAPACITY=调大默认值    
+
 ##### tensorFlow IO
 读本地/data1/test_data/tianmu目录写rustfs     
 <details class="code-collapse" markdown="1">
@@ -366,8 +371,7 @@ root@test-rustfs-5:/home/liangrui06/stress# python3 boto3_raw_small_files_benchm
 
 ```
 
-#### 小文件目录测试总结  
-
+#### tensorFlow IO和boto3对比 
 TensorFlow IO 每分钟http请求总数在18k左右，服务端有大量http_transport_failed，但最终于可能是重试全部上传成功。  
 ![alt text](images/08-image.png)  
 boto3 每分钟http请求总数是7k左右，没有异常，正常上传完成。  
@@ -384,7 +388,7 @@ boto3 每分钟http请求总数是7k左右，没有异常，正常上传完成�
 
 
 
-### 测试tensorFlow Write HDFS
+#### 测试tensorFlow Write HDFS
 环境安装：
 ```shell
 apt-get install openjdk-8-jre
@@ -416,7 +420,7 @@ export CLASSPATH=$HADOOP_CONF_DIR:$(hadoop classpath --glob)
 export HADOOP_SECURITY_AUTHENTICATION="kerberos"
 ```
 
-#### 测试代码
+**测试代码**  
 python 代码  
 <details class="code-collapse" markdown="1">
 <summary>HDFS 写入压测 Python 代码（默认收起，点击展开）</summary>
@@ -665,7 +669,7 @@ To enable the following instructions: AVX2 AVX512F FMA, in other operations, reb
 ``` 
 
 
-### 写测试总结
+#### 写测试总结
 
 也研究了一些官方对比指标，在写数据上hdfs确实比对象存储快。   
 **原因：** 在生成阶段，S3 协议暂存提交器处于劣势，因为提交器会将数据暂存到 RAM 或磁盘中，然后再上传到 对象服务（因为没有元数据管理）。而对于 HDFS 和 S3A Magic 提交器来说，暂存性能损失并不存在。   
@@ -700,21 +704,8 @@ TensorFlow S3 IO (54.84 RPS) 是将 C++ 的 FileSystem 抽象强行桥接到 S3 
 
 
 
-### 写压测问题
 
-```shell
-# 上传文件不要用tensorFlow_io.write_file 它会在内部使用object_list,小文件过多会频繁的调用object_list接口
-# 默认值太小 DEFAULT_INTERNODE_RPC_REPLAY_CACHE_CAPACITY: usize = 1_048_576;  会让http很多交互rustfs异常  
-RUSTFS_INTERNODE_RPC_REPLAY_CACHE_CAPACITY=xxx
-```
-低版本压测遇到的问题，已提交issues,已修复。  
-Scanner bucket cache save failed： https://github.com/rustfs/rustfs/issues/4234    
-304 Not Modified Server-side Internal Error：ttps://github.com/rustfs/rustfs/issues/4616   
-Metacache producer failed： https://github.com/rustfs/rustfs/issues/5156  
-Lock acquisition timeout for resource： https://github.com/rustfs/rustfs/issues/5506  
-
-### get小文件目录测试 
-**说明:** 用python脚本去读上面写进去的数据量，发现根本读不出来，小文件太多了。只有用原生的rc客户端和hdfs客户端来做对比。  
+### (读)小文件目录测试 
 **脚本示例:**  
 hdfs  get目录  
 <details class="code-collapse" markdown="1">
@@ -732,7 +723,8 @@ echo "------------------------------------------------------------"
 START_TIME=$(date +%s.%N)
 
 # 执行 hdfs 命令
-hadoop fs -get -t 64 hdfs://yycluster01/rs_3_2/tensorflow_bench /data1/down/ec_hdfs_tianmu_boto3_raw
+hadoop fs -get -t 64 hdfs://yycluster01/tmp/tensorflow_bench /data1/down/hdfs_tianmu_boto3_raw
+# hadoop fs -get -t 64 hdfs://yycluster01/rs_3_2/tensorflow_bench /data1/down/ec_hdfs_tianmu_boto3_raw
 
 # 记录高精度结束时间
 END_TIME=$(date +%s.%N)
@@ -751,7 +743,7 @@ RPS=$(awk -v f="${TOTAL_FILES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", f / e 
 TOTAL_GB=$(awk -v b="${TOTAL_BYTES}" 'BEGIN { printf "%.2f", b / 1024 / 1024 / 1024 }')
 
 echo "============================================================"
-echo "🎉 hdfs cp 下载压测完成！"
+echo "🎉 hdfs   cp 下载压测完成！"
 echo "⏱️ 总耗时         : ${ELAPSED} 秒"
 echo "📂 下载文件总数   : ${TOTAL_FILES} 个"
 echo "📦 传输数据总量   : ${TOTAL_BYTES} 字节 (${TOTAL_GB} GB)"
@@ -766,8 +758,20 @@ echo "============================================================"
 执行：`./benchmark_hdfs_cp.sh`    
 ```log
 output...
+🚀 开始执行 hdfs cp 下载压测完成！
+------------------------------------------------------------
 ============================================================
-🎉 hdfs cp 下载压测完成！
+🎉 rc cp 下载压测完成！
+⏱️ 总耗时         : 608.23 秒
+📂 下载文件总数   : 137891 个
+📦 传输数据总量   : 155191190027 字节 (144.53 GB)
+⚡ 每秒传输字节数 : 255152146.44 Bytes/s
+🚀 平均吞吐速率   : 243.33 MB/s
+⚡ 平均 RPS       : 226.71 文件/秒
+============================================================
+
+============================================================
+🎉 hdfs ec cp 下载压测完成！
 ⏱️ 总耗时         : 607.93 秒
 📂 下载文件总数   : 137891 个
 📦 传输数据总量   : 155191247371 字节 (144.53 GB)
@@ -782,17 +786,12 @@ output...
 ```shell
 #!/usr/bin/env bash
 set -e
+echo "🚀 开始执行 rc cp 压测..."
 
-# nohup ./benchmark_hdfs_cp.sh > hdfs_benchmark_cp.log 2>&1 &
-# ============================================
-echo "🚀 开始执行 hdfs cp 压测..."
-echo "------------------------------------------------------------"
-
-# 记录高精度开始时间 (秒.纳秒)
 START_TIME=$(date +%s.%N)
 
-# 执行 hdfs 命令
-hadoop fs -get -t 64 hdfs://yycluster01/rs_3_2/tensorflow_bench /data1/down/ec_hdfs_tianmu_boto3_raw
+# 执行 rc cp 命令 (使用正规参数 --concurrency，包含 -r 递归复制)
+rc cp -r --concurrency 64 lvs/benchmark-bucket/tianmu_boto3_raw/ /data1/down/rc_tianmu_boto3_raw/
 
 # 记录高精度结束时间
 END_TIME=$(date +%s.%N)
@@ -801,8 +800,8 @@ END_TIME=$(date +%s.%N)
 ELAPSED=$(awk -v start="${START_TIME}" -v end="${END_TIME}" 'BEGIN { printf "%.2f", end - start }')
 
 # 统计下载后的本地目标目录实际字节数和文件总数
-TOTAL_BYTES=$(du -sb /data1/down/ec_hdfs_tianmu_boto3_raw | awk '{print $1}')
-TOTAL_FILES=$(find /data1/down/ec_hdfs_tianmu_boto3_raw -type f | wc -l)
+TOTAL_BYTES=$(du -sb /data1/down/rc_tianmu_boto3_raw/ | awk '{print $1}')
+TOTAL_FILES=$(find /data1/down/rc_tianmu_boto3_raw/ -type f | wc -l)
 
 # 计算每秒吞吐与速率
 BYTES_PER_SEC=$(awk -v b="${TOTAL_BYTES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", b / e }')
@@ -811,13 +810,12 @@ RPS=$(awk -v f="${TOTAL_FILES}" -v e="${ELAPSED}" 'BEGIN { printf "%.2f", f / e 
 TOTAL_GB=$(awk -v b="${TOTAL_BYTES}" 'BEGIN { printf "%.2f", b / 1024 / 1024 / 1024 }')
 
 echo "============================================================"
-echo "🎉 hdfs cp 下载压测完成！"
+echo "🎉 rc cp 下载压测完成！"
 echo "⏱️ 总耗时         : ${ELAPSED} 秒"
 echo "📂 下载文件总数   : ${TOTAL_FILES} 个"
 echo "📦 传输数据总量   : ${TOTAL_BYTES} 字节 (${TOTAL_GB} GB)"
 echo "⚡ 每秒传输字节数 : ${BYTES_PER_SEC} Bytes/s"
 echo "🚀 平均吞吐速率   : ${MBPS} MB/s"
-echo "⚡ 平均 RPS       : ${RPS} 文件/秒"
 echo "============================================================"
 
 ```
@@ -836,6 +834,18 @@ output...
 ⚡ 平均 RPS       : 157.69 文件/秒
 ============================================================
 ```
+#### 读测试总结 
+**说明:** 用python脚本去读上面写进去的数据量，并发开到32个，发现rustfs根本读不出来或很慢，小文件太多了。只有用原生的rc客户端和hdfs客户端来做对比。  
+
+| cp方式 | 总耗时 | 平均吞吐 | |
+| --- | ---: | ---: |---: |
+| HDFS EC |607.93 秒 |243.45 MiB/s | |
+| HDFS 三副本 |608.23 秒 |226.71 MiB/s | |
+| RustFS（rc put） |874.47 秒 |169.25 MB/s | |
+
+* rustfs处理小文件下载依然是最慢的，可能是元数据统计的开销较大。
+
+
 
 ## 单个大文件测试
 测试描述：针对一个文件的测试比较，用各自的官方提供的客户端进行put get，对比时间,。
@@ -888,6 +898,7 @@ echo "============================================================"
 ```
 </details>
 
+
 ### put单个大文件
 
 ```output
@@ -924,10 +935,6 @@ echo "============================================================"
 ⚡ 每秒传输字节数 : 32432635.57 Bytes/s
 🚀 平均吞吐速率   : 30.93 MB/s
 ============================================================
-
-
-</details>
-
 ```
 
 ### get单个大文件
@@ -981,7 +988,8 @@ du -sh   /data1/test_data/*/* | head
 120G    /data1/test_data/hdfs/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
 120G    /data1/test_data/rc/part-00000-beaa4b21-df8d-4d32-8052-5b0e64007522-c000
 ```
-***PUT 对比***  
+**PUT 对比**
+
 | 存储方式 | 总耗时 | 平均吞吐 | 相对最快 |
 | --- | ---: | ---: | --- |
 | HDFS 三副本 | 515.42 秒 | 237.35 MiB/s | 1.00 倍 |
@@ -989,6 +997,7 @@ du -sh   /data1/test_data/*/* | head
 | RustFS（rc put） | 3955.16 秒 | 30.93 MiB/s | 慢 7.67 倍 |
 
 **GET 对比**  
+
 | 存储方式 | 总耗时 | 平均吞吐 | 相对最快 |
 | --- | ---: | ---: | --- |
 | RustFS（rc get）|	425.51 秒 |	287.50 MiB/s |	1.00 倍 |

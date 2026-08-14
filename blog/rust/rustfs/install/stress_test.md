@@ -9,10 +9,13 @@ date: 2026-08-13
 
 
 # rustFs和HDFS的压测
-主要是想看rustFS和HDFS上的性能差异。   
-环境(hdfs 3.1.1): ubuntu16.04 disk(7TB)*12  datanode节点：4
-环境(rustfs 1.0.0-beta.12): ubuntu22.04  disk(7TB)*12 节点：4
-磁盘：机械硬盘   
+**主要是想看rustFS和HDFS上的性能差异。**  
+
+| 服务   | 版本                | 系统         | 磁盘             | 磁盘类型   | 存储节点数          |
+| ------ | ------------------- | ------------ | ---------------- | ---------- | ------------------- |
+| hdfs   | 3.1.1               | ubuntu16.04  | disk(7TB)*12     | 机械硬盘   | datanode 节点：4    |
+| rustfs | 1.0.0-beta.12       | ubuntu22.04  | disk(7TB)*12     | 机械硬盘   | 节点：4             |
+
 
 **测试总结：**        
 在纯粹的读写性能上，对象存储（如 AWS S3）并没有比 HDFS 更优秀，甚至在绝大多数大数据吞吐和延迟场景下，它的读写速度比 HDFS 更慢。 
@@ -72,12 +75,13 @@ find tianmu/ -type f | wc -l
 ### (写)小文件目录测试
 
 ####  Write RustFs压测
-上传文件不要用tensorFlow_io.write_file 它会在内部使用object_list,小文件过多会频繁的调用object_list接口  
-默认值太小 DEFAULT_INTERNODE_RPC_REPLAY_CACHE_CAPACITY: usize = 1_048_576;  会让http很多交互rustfs异常    
-RUSTFS_INTERNODE_RPC_REPLAY_CACHE_CAPACITY=调大默认值    
+读本地/data1/test_data/tianmu目录写rustfs   
+子目录:4035   
+文件数：137891    
+总大小：145G 
 
-##### tensorFlow IO
-读本地/data1/test_data/tianmu目录写rustfs     
+ 
+**tensorFlow IO写rustfs**  
 <details class="code-collapse" markdown="1">
 <summary>RustFS 写入压测 Python 代码（默认收起，点击展开）</summary>
 
@@ -176,11 +180,6 @@ output:
 
 ```log
 root@test-rustfs-5:/home/liangrui06/stress# python3 tf_raw_small_files_benchmark.py 
-2026-08-05 10:31:24.460306: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
-2026-08-05 10:31:24.630966: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
-2026-08-05 10:31:25.308257: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
-To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
-2026-08-05 10:31:27.273136: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
 🔍 正在扫描本地目录: /data1/test_data/tianmu...
 ✅ 扫描完成！共计 137891 个文件，总体积: 144.52 GB
 🚀 开始 TensorFlow 纯净并发写 S3 压测 (目标: s3://benchmark-bucket/tianmu_tf_raw | 并发数: 32)...
@@ -387,6 +386,9 @@ boto3 每分钟http请求总数是7k左右，没有异常，正常上传完成�
 | 写文件过程 | PUT -> 收到 200 OK 即成功 (1 次 HTTP) | HEAD/LIST 探测 -> PUT 临时文件 -> HEAD 校验 -> COPY/DELETE (2~4 次 HTTP) |
 | 开销与 QPS | HTTP 请求极少，网络和磁盘吞吐高 | 产生的 HTTP 请求数急剧膨胀，容易造成服务端 HTTP 连接池和限流压力 |
 
+**提示：** 上传文件不要用tensorFlow_io.write_file 它会在内部使用object_list,小文件过多会频繁的调用object_list接口  
+默认值太小 DEFAULT_INTERNODE_RPC_REPLAY_CACHE_CAPACITY: usize = 1_048_576;  会让http很多交互rustfs异常    
+RUSTFS_INTERNODE_RPC_REPLAY_CACHE_CAPACITY=调大默认值   
 
 
 #### 测试tensorFlow Write HDFS

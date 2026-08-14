@@ -47,7 +47,7 @@ date: 2026-08-13
 但如果你的底座已经升级到了 NVMe 阵列、万兆以上网络，并且使用了高度异步、非 Java 语言编写的现代对象存储引擎，那么在高并发和聚合吞吐量上，对象存储确实能展现出比 HDFS 更强大的压倒性优势。  
 NVMe 阵列：是指将多块基于 NVMe 协议的高性能固态硬盘（SSD）通过 RAID 技术或软件定义存储（SDS）整合在一起，形成的一个具备超高吞吐、超低延迟和高可靠性的统一存储池。  
 
-## 环境安装
+## tensorflow环境安装
 ```shell
 # pip安装tensorflow和tensorboard-plugin-profile
 apt-get install python3-pip
@@ -56,31 +56,21 @@ pip install tensorflow==2.16.1
 sudo pip install tensorboard-plugin-profile==2.16.0
 pip install  tensorflow-io boto3 
 
-
 # 查看版本
 python3 -c "import tensorflow as tf; print('TF:', tf.__version__)"
 python3 -c "import tensorflow_io as tfio; print('TF-IO:', tfio.__version__)"
-
-
 ```
 
-## 压测数据逻辑
-/data1/test_data/tianmu 包含所有子目录，一共有144.5 G 和137891个文件，分别上传到hdfs和rustfs。 
-```shell
-find tianmu/ -type f | wc -l
-137891
-145G    tianmu
-```
+
+
 ## 小文件目录测试
-### (写)小文件目录测试
-
-####  Write RustFs压测
-读本地/data1/test_data/tianmu目录写rustfs   
+读本地/data1/test_data/tianmu目录写rustfs和hdfs   
 子目录:4035   
 文件数：137891    
 总大小：145G 
 
- 
+### (写)小文件目录测试
+####  Write RustFs压测 
 **tensorFlow IO写rustfs**  
 <details class="code-collapse" markdown="1">
 <summary>RustFS 写入压测 Python 代码（默认收起，点击展开）</summary>
@@ -224,9 +214,7 @@ terminate called without an active exception
 Aborted
 ```
 
-##### boto3 AWS_S3工具
-读本地/data1/test_data/tianmu目录写rustfs   
-
+**boto3 AWS_S3工具写rustfs**  
 <details class="code-collapse" markdown="1">
 <summary>RustFS 写入压测 Python 代码（默认收起，点击展开）</summary>
 

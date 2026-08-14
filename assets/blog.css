@@ -639,3 +639,10 @@ article, .post-content, .post, main {
   .outline { padding: 0.2rem; margin-bottom: 0.5rem; }
   .post-content h1 { margin-top: 0.3rem; }
 }
+
+/* 修复页脚被固定侧栏遮挡：在宽屏时为整个 footer 添加左内边距，整体右移而不改变内部元素相对位置 */
+@media (min-width: 900px) {
+  footer.site-footer {
+    padding-left: 260px; /* 与 .blog-nav 宽度一致，整体向右偏移 */
+  }
+}

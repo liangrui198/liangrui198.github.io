@@ -65,7 +65,9 @@
     - title: rustfs安装应用
       url: /blog/rust/rustfs/install/build.html
     - title: rustfs vs hdfs测试
-      url: /blog/rust/rustfs/install/stress_test.html                  
+      url: /blog/rust/rustfs/install/stress_test.html
+    - title: rustfs可观测运维
+      url: /blog/rust/rustfs/install/otlp.html                      
 - title: AI
   children:
     - title: idea集成AI

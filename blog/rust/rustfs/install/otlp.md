@@ -15,8 +15,11 @@ rustfs 接入OpenTelemetry示例
 ## rustfs 配置 
 /etc/default/rustfs  
 ```bash
+# 改为info查看更多日志调试
+RUST_LOG=info
 # 增加
 RUSTFS_OBS_ENDPOINT="http://test-rustfs-5.hiido.host.int.yy.com:4318"
+RUSTFS_OBS_LOGGER_LEVEL="rustfs=debug,info"
 # 重启服务
 systemctl restart rustfs
 ```
@@ -46,6 +49,10 @@ exporters:
     endpoint: localhost:14317    # Tempo 同机，OTLP/gRPC 端口
     tls:
       insecure: true             # 内网无 TLS，必须加，否则报证书错误  
+  otlphttp/loki:                 # loki
+    endpoint: "http://127.0.0.1:3100/otlp"
+    tls:
+      insecure: true
 
 service:
   pipelines:
@@ -57,6 +64,10 @@ service:
       receivers: [otlp, jaeger, zipkin]
       processors: [batch]
       exporters: [debug, otlp/tempo]   # ← 加上 otlp/tempo  
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug, otlphttp/loki]
 
 # 启动服务
 systemctl start otelcol-contrib
@@ -165,6 +176,87 @@ PutObject                                   3.02s   ← 根 span
 | 偶发/长尾问题(P99) | 平均值正常、偶尔抖动，靠翻日志碰运气。trace 可按 duration 精准捞出那几条异常请求 |
 | 错误根因传播 | 客户端看到 500，但根因在下游第 3 个节点。trace 能看到错误从哪个 span 最先产生、如何向上冒泡 |
 | 依赖瓶颈分析 | 想知道请求时间到底花在编码、网络、还是磁盘。trace 的每个 span 都有独立耗时 |
+
+### log
+查看otel中的rustfs日志:  
+
+```bash 
+journalctl -u otelcol-contrib -f -o cat | grep -E 'SeverityText:|Body:' 
+SeverityText: INFO
+Body: Str(HTTP request completed)
+SeverityText: INFO
+Body: Str(HTTP request completed)
+...
+```
+下载安装grafana-loki 用于查看日志:  
+http://10.12.70.85:3100
+
+```bash
+# 下载核心服务端和 LogCLI 工具
+wget https://github.com/grafana/loki/releases/download/v3.7.8/loki_3.7.8_amd64.deb
+wget https://github.com/grafana/loki/releases/download/v3.7.8/logcli_3.7.8_amd64.deb
+
+# 安装软件包
+sudo dpkg -i loki_3.7.8_amd64.deb logcli_3.7.8_amd64.deb
+Adding system user loki (UID 115) ...
+...
+
+# 修改配置文件  
+mkdir -p /data2/loki/chunks /data2/loki/rules
+chown loki:nogroup /data2/loki -R
+
+vim /etc/loki/config.yml
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /data2/loki
+  storage:
+    filesystem:
+      chunks_directory: /data2/loki/chunks
+      rules_directory: /data2/loki/rules
+
+# 启动服务
+systemctl daemon-reload
+sudo systemctl enable --now loki
+systemctl start loki
+systemctl status loki
+
+# 查看日志
+journalctl -u loki -f -o cat | grep --line-buffered -iE 'level=info|level=error'
+```bash
+logcli 查询日志  
+# 设置环境变量，避免每次都输入 --addr
+export LOKI_ADDR="http://localhost:3100"
+
+# 查看所有已索引的 Label 列表
+logcli label
+# 常用查询
+logcli query '{service_name=~".+"}' --limit=10
+logcli query '{service_name="rustfs"}' --limit=20
+logcli query '{service_name=~".+"}' --tail
+
+# 安装jq工具
+apt-get update && apt-get install -y jq
+
+curl -s -G "http://localhost:3100/loki/api/v1/query_range" \
+  --data-urlencode 'query={service_name=~".+"}' \
+  --data-urlencode 'limit=5' | jq '.data.result[] | {stream: .stream, values: .values}'
+
+curl -s -G "http://localhost:3100/loki/api/v1/query_range" \
+  --data-urlencode 'query={service_name=~".+"} |= "ERROR"' \
+  --data-urlencode 'limit=10' | jq .
+
+```
+
+## 在grafana中展示
+配置好数据源后，在dashboard中添加面板：  
+![alt text](images/12-image.png)  
+日志展示：  
+![alt text](images/11-image.png)  
+traces展示：  
+![alt text](images/13-image.png)
+metrics展示：    
+![alt text](images/14-image.png)  
 
 <div class="post-date">
   <span class="calendar-icon">📅</span>

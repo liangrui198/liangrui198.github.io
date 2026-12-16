@@ -22,10 +22,10 @@ permalink: /resume.html
 
 ---
 
-- **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、Presto、ZooKeeper、Ambari、Ranger。
+- **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、Presto、ZooKeeper、Ambari、Ranger、kerberos。
 - **平台工程：**HDFS 联邦与高可用、容量治理、故障排查、补丁升级、Spark 作业诊断、监控告警、Linux 集群自动化部署。
 - **运维监控告警：** Prometheus、cortexmetrics、Grafana、ansible精通。
-- **对象存储：**对象存储有应用了解，百度bos,阿里oss对接，有安装过rustFS集群测试调研。
+- **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装rustFS集群测试调研。
 - **AI 应用：**将 AI Agent 用于日常大数据开发与运维，开发自定义 Skill 接入 AI 工具，诊断优化相关作业。
 - **开发语言：**Java、Scala、Python、Shell。
 
@@ -47,7 +47,7 @@ permalink: /resume.html
 
 *2018.08–2021.02*
 
-- 基于 Ambari/HDP 搭建并维护 20+ 台服务器的大数据集群，日处理约 1 亿条记录，HDFS 数据规模约 100 TB。
+- 基于 Ambari/HDP 搭建并维护 20+ 台服务器的大数据集群，日处理约 1 亿条记录，HDFS 数据规模约 500 TB。
 - 使用 Kafka、Spark Structured Streaming 将数据接入 Hive ODS 层；开发 MongoDB 批量入仓和 MySQL 到 Delta Lake 的增量更新链路。
 - 负责数据仓库 DW/DM 层开发，交付商家对账、BI 报表及准实时大屏的数据链路，支持老乡鸡、吉野家等商家。
 

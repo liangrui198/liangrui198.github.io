@@ -43,6 +43,9 @@ permalink: /resume.html
 - **HDFS 联邦扩容：** 在不重启既有 HDFS 服务的情况下扩容 4 个联邦集群；编写 Ambari 插件统一管理 6 个联邦集群，支持 HA NameNode 扩展至 3 个实例。
 - **源码排障与升级：** 完成 HDFS/YARN 100+ 项补丁升级，修复 DataNode 全量块汇报卡顿；定位 JDK 8 CodeCache 相关问题，改善 YARN 调度与容器启动延迟；修改 Ranger 源码，解决并发写入权限策略时 API 卡顿的问题。
 
+
+
+
 ### 餐道信息技术有限公司｜数据开发
 
 *2018.08–2021.02*

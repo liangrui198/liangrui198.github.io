@@ -16,6 +16,10 @@ layout: default
     font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
   }
 
+  #resume-content {
+    font-size: 15px;
+  }
+
   .resume-access h1 {
     margin: 0 0 1.25rem;
     color: #173c59;
@@ -105,66 +109,6 @@ layout: default
     font-size: 0.9rem;
   }
 
-  #resume-content.resume-pdf-mode {
-    box-sizing: border-box;
-    width: 190mm;
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    color: #111;
-    font-family: Arial, "Microsoft YaHei", sans-serif;
-    font-size: 9.5pt;
-    line-height: 1.35;
-  }
-
-  #resume-content.resume-pdf-mode h1 {
-    margin: 0 0 4pt;
-    font-size: 19pt;
-    line-height: 1.2;
-  }
-
-  #resume-content.resume-pdf-mode h2 {
-    margin: 9pt 0 4pt;
-    padding-bottom: 2pt;
-    border-bottom: 0.5pt solid #999;
-    font-size: 12pt;
-    line-height: 1.2;
-  }
-
-  #resume-content.resume-pdf-mode h3 {
-    margin: 7pt 0 2pt;
-    font-size: 10pt;
-    line-height: 1.2;
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-
-  #resume-content.resume-pdf-mode p {
-    margin: 2pt 0 4pt;
-  }
-
-  #resume-content.resume-pdf-mode ul {
-    margin: 2pt 0 5pt;
-    padding-left: 15pt;
-  }
-
-  #resume-content.resume-pdf-mode li {
-    margin: 0 0 2pt;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  #resume-content.resume-pdf-mode hr {
-    margin: 4pt 0;
-    border: 0;
-    border-top: 0.5pt solid #aaa;
-  }
-
-  #resume-content.resume-pdf-mode a {
-    color: #111;
-    text-decoration: none;
-  }
-
   @media (max-width: 600px) {
     .resume-access {
       margin: 1.5rem auto;
@@ -173,38 +117,11 @@ layout: default
   }
 
   @media print {
-    @page {
-      size: A4 portrait;
-      margin: 10mm;
-    }
-
     .site-header,
     .site-footer,
-    .resume-toolbar,
-    .resume-access {
+    .resume-toolbar {
       display: none !important;
     }
-
-    #resume-content {
-      display: block !important;
-      width: 190mm;
-      max-width: none;
-      margin: 0;
-      padding: 0;
-      color: #111;
-      font-family: Arial, "Microsoft YaHei", sans-serif;
-      font-size: 9.5pt;
-      line-height: 1.35;
-    }
-
-    #resume-content h1 { margin: 0 0 4pt; font-size: 19pt; }
-    #resume-content h2 { margin: 9pt 0 4pt; padding-bottom: 2pt; border-bottom: 0.5pt solid #999; font-size: 12pt; }
-    #resume-content h3 { margin: 7pt 0 2pt; font-size: 10pt; break-after: avoid; page-break-after: avoid; }
-    #resume-content p { margin: 2pt 0 4pt; }
-    #resume-content ul { margin: 2pt 0 5pt; padding-left: 15pt; }
-    #resume-content li { margin-bottom: 2pt; break-inside: avoid; page-break-inside: avoid; }
-    #resume-content hr { margin: 4pt 0; border: 0; border-top: 0.5pt solid #aaa; }
-    #resume-content a { color: #111; text-decoration: none; }
   }
 </style>
 
@@ -244,7 +161,6 @@ layout: default
     exportButton.addEventListener('click', async () => {
       exportButton.disabled = true;
       exportStatus.textContent = '正在生成 PDF…';
-      const resumeContent = document.getElementById('resume-content');
 
       try {
         if (!window.html2pdf) {
@@ -258,23 +174,21 @@ layout: default
           await pdfLibraryPromise;
         }
 
-        resumeContent.classList.add('resume-pdf-mode');
         await window.html2pdf()
           .set({
             margin: [10, 10, 10, 10],
             filename: '梁瑞-资深大数据平台开发工程师-简历.pdf',
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, windowWidth: 794 },
+            html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
             pagebreak: { mode: ['css', 'legacy'] }
           })
-          .from(resumeContent)
+          .from(document.getElementById('resume-content'))
           .save();
         exportStatus.textContent = 'PDF 已下载。';
       } catch (error) {
         exportStatus.textContent = 'PDF 组件加载失败，请检查网络后重试，或使用“打印”并选择“保存为 PDF”。';
       } finally {
-        resumeContent.classList.remove('resume-pdf-mode');
         exportButton.disabled = false;
       }
     });

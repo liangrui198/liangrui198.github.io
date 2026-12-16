@@ -8,7 +8,7 @@ permalink: /resume.html
 
 ---
 
-**资深大数据平台开发工程师**
+**大数据平台开发工程师**
 
 广州 ｜ [18702090093](tel:18702090093) ｜ [liangrui_1988@126.com](mailto:liangrui_1988@126.com) ｜ [技术博客](https://liangrui198.github.io/)（https://liangrui198.github.io/）
 
@@ -24,7 +24,7 @@ permalink: /resume.html
 
 - **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、Presto、ZooKeeper、Ambari、Ranger、kerberos。
 - **平台工程：**HDFS 联邦与高可用、容量治理、故障排查、补丁升级、Spark 作业诊断、监控告警、Linux 集群自动化部署。
-- **运维监控告警：** Prometheus、cortexmetrics、Grafana、ansible精通。
+- **运维监控告警：**Prometheus、cortexmetrics、Grafana、ansible精通。
 - **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装rustFS集群测试调研。
 - **AI 应用：**将 AI Agent 用于日常大数据开发与运维，开发自定义 Skill 接入 AI 工具，诊断优化相关作业。
 - **开发语言：**Java、Scala、Python、Shell。

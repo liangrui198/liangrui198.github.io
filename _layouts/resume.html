@@ -1,0 +1,214 @@
+---
+layout: default
+---
+
+<style>
+  .resume-access {
+    box-sizing: border-box;
+    max-width: 430px;
+    margin: 3rem auto 1.5rem;
+    padding: 2rem;
+    border: 1px solid #dbe5ed;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #fff, #f7fafc);
+    box-shadow: 0 12px 32px rgba(27, 57, 82, 0.1);
+    color: #23384d;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+
+  .resume-access h1 {
+    margin: 0 0 1.25rem;
+    color: #173c59;
+    font-size: 1.65rem;
+  }
+
+  .resume-access label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+  }
+
+  .resume-access input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid #c8d5df;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f2937;
+    font: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .resume-access input:focus {
+    border-color: #16809a;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(22, 128, 154, 0.15);
+  }
+
+  .resume-access button,
+  .resume-action-button {
+    border: 0;
+    border-radius: 8px;
+    background: #176b87;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.2s;
+  }
+
+  .resume-access button {
+    margin-top: 1rem;
+    padding: 0.7rem 1.2rem;
+  }
+
+  .resume-access button:hover,
+  .resume-action-button:hover {
+    background: #12566d;
+    transform: translateY(-1px);
+  }
+
+  #resume-message {
+    min-height: 1.5em;
+    margin: 0.7rem 0 0;
+    color: #b42318;
+  }
+
+  .resume-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin: 1.5rem 0;
+  }
+
+  .resume-toolbar[hidden] {
+    display: none;
+  }
+
+  .resume-action-button {
+    padding: 0.65rem 1rem;
+    box-shadow: 0 4px 12px rgba(23, 107, 135, 0.18);
+  }
+
+  .resume-action-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+    transform: none;
+  }
+
+  #resume-export-status {
+    align-self: center;
+    margin: 0;
+    color: #526579;
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 600px) {
+    .resume-access {
+      margin: 1.5rem auto;
+      padding: 1.4rem;
+    }
+  }
+
+  @media print {
+    .site-header,
+    .site-footer,
+    .resume-toolbar {
+      display: none !important;
+    }
+  }
+</style>
+
+<section class="resume-access" id="resume-gate" aria-labelledby="resume-title">
+  <h1 id="resume-title">个人简历</h1>
+  <form id="resume-form">
+    <label for="resume-password">请输入访问密码</label>
+    <input id="resume-password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">进入</button>
+    <p id="resume-message" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<div class="resume-toolbar" id="resume-toolbar" hidden>
+  <button class="resume-action-button" id="resume-print-button" type="button">打印</button>
+  <button class="resume-action-button" id="resume-export-button" type="button">下载 PDF</button>
+  <p id="resume-export-status" role="status" aria-live="polite"></p>
+</div>
+
+<div id="resume-content" hidden aria-label="个人简历内容">
+  {{ content }}
+</div>
+
+<script>
+  (() => {
+    const passwordDigest = '481f6cc0511143ccdd7e2d1b1b94faf0a700a8b49cd13922a70b5ae28acaa8c5';
+    const form = document.getElementById('resume-form');
+    const passwordInput = document.getElementById('resume-password');
+    const message = document.getElementById('resume-message');
+    const printButton = document.getElementById('resume-print-button');
+    const exportButton = document.getElementById('resume-export-button');
+    const exportStatus = document.getElementById('resume-export-status');
+    let pdfLibraryPromise;
+
+    printButton.addEventListener('click', () => window.print());
+
+    exportButton.addEventListener('click', async () => {
+      exportButton.disabled = true;
+      exportStatus.textContent = '正在生成 PDF…';
+
+      try {
+        if (!window.html2pdf) {
+          pdfLibraryPromise ||= new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('PDF 组件加载失败'));
+            document.head.appendChild(script);
+          });
+          await pdfLibraryPromise;
+        }
+
+        await window.html2pdf()
+          .set({
+            margin: [10, 10, 10, 10],
+            filename: '梁瑞-资深大数据平台开发工程师-简历.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+          })
+          .from(document.getElementById('resume-content'))
+          .save();
+        exportStatus.textContent = 'PDF 已下载。';
+      } catch (error) {
+        exportStatus.textContent = 'PDF 组件加载失败，请检查网络后重试，或使用“打印”并选择“保存为 PDF”。';
+      } finally {
+        exportButton.disabled = false;
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+
+      try {
+        const bytes = new TextEncoder().encode(passwordInput.value);
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const enteredDigest = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+        if (enteredDigest === passwordDigest) {
+          document.getElementById('resume-gate').hidden = true;
+          document.getElementById('resume-toolbar').hidden = false;
+          document.getElementById('resume-content').hidden = false;
+        } else {
+          message.textContent = '密码不正确，请重试。';
+          passwordInput.select();
+        }
+      } catch (error) {
+        message.textContent = '当前浏览器不支持安全校验，请使用 HTTPS 访问。';
+      }
+    });
+  })();
+</script>

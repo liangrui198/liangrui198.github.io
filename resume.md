@@ -8,7 +8,7 @@ permalink: /resume.html
 
 ---
 
-**大数据平台开发工程师**
+**大数据平台开发&运维**
 
 广州 ｜ [18702090093](tel:18702090093) ｜ [liangrui_1988@126.com](mailto:liangrui_1988@126.com) ｜ [技术博客](https://liangrui198.github.io/)（https://liangrui198.github.io/）
 
@@ -33,7 +33,7 @@ permalink: /resume.html
 
 ---
 
-### 百度（YY 直播）｜数据开发
+### 百度（YY 直播）｜数据平台架构和运维
 
 *2021.03–至今*
 

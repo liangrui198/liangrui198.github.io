@@ -8,7 +8,7 @@ permalink: /resume.html
 
 ---
 
-**大数据平台开发&运维**
+**大数据平台架构&运维**
 
 广州 ｜ [18702090093](tel:18702090093) ｜ [liangrui_1988@126.com](mailto:liangrui_1988@126.com) ｜ [技术博客](https://liangrui198.github.io/)（https://liangrui198.github.io/）
 

@@ -20,6 +20,14 @@ layout: default
     font-size: 15px;
   }
 
+  #resume-content h2,
+  #resume-content h3,
+  #resume-content li,
+  .resume-job-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .resume-access h1 {
     margin: 0 0 1.25rem;
     color: #173c59;
@@ -181,7 +189,10 @@ layout: default
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            pagebreak: { mode: ['css', 'legacy'] }
+            pagebreak: {
+              mode: ['css', 'legacy'],
+              avoid: ['.resume-job-block', 'h2', 'li']
+            }
           })
           .from(document.getElementById('resume-content'))
           .save();
@@ -206,6 +217,7 @@ layout: default
           document.getElementById('resume-gate').hidden = true;
           document.getElementById('resume-toolbar').hidden = false;
           document.getElementById('resume-content').hidden = false;
+          groupExperienceEntries();
         } else {
           message.textContent = '密码不正确，请重试。';
           passwordInput.select();
@@ -214,5 +226,27 @@ layout: default
         message.textContent = '当前浏览器不支持安全校验，请使用 HTTPS 访问。';
       }
     });
+
+    function groupExperienceEntries() {
+      const resumeContent = document.getElementById('resume-content');
+
+      resumeContent.querySelectorAll('h3').forEach((heading) => {
+        if (heading.parentElement.classList.contains('resume-job-block')) return;
+
+        const jobBlock = document.createElement('div');
+        jobBlock.className = 'resume-job-block';
+        heading.before(jobBlock);
+        jobBlock.appendChild(heading);
+
+        let next = jobBlock.nextElementSibling;
+        if (next?.tagName === 'P') {
+          jobBlock.appendChild(next);
+          next = jobBlock.nextElementSibling;
+        }
+        if (next?.tagName === 'UL') {
+          jobBlock.appendChild(next);
+        }
+      });
+    }
   })();
 </script>

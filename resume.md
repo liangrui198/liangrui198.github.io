@@ -15,18 +15,17 @@ permalink: /resume.html
 ## 个人简介
 
 ---
-
-2018 年起从事大数据开发，8年大数据开发经验，具备从零搭建 Hadoop 集群及大规模离线平台开发、运维和性能优化经验。现负责 1,500+ 节点的 Hadoop 平台，集群规模为 100 PB 存储、130 TB 内存，重点负责 HDFS/YARN 稳定性、存储成本和资源利用率。具备 Hadoop 源码排查、跨版本补丁移植及生产故障处理经验，曾通过冷数据归档和纠删码（EC）优化减少 20 PB+ 存储占用。利用yarn节点结合cgroups管理内存，提升集群内存超卖15%的配置。  
-对大数据平台运维、IO、网路、CPU、内存、监控告警、排查优化问题有较深的理解和实战经验。
+8 年大数据平台开发与运维经验，长期负责千节点级 Hadoop 平台稳定性、容量治理与性能优化，具备 HDFS/YARN 故障排查、源码分析及跨版本补丁移植经验。参与维护 1,500+ 节点、100 PB 级平台，通过冷数据分层归档与 HDFS EC 优化减少约 20 PB 存储占用，并推动 YARN 内存弹性治理落地。
 
 ## 专业技能
 
 ---
 
 - **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、Presto、ZooKeeper、Ambari、Ranger、kerberos。
-- **平台工程：**HDFS 联邦与高可用、容量治理、故障排查、补丁升级、Spark 作业诊断、监控告警、Linux 集群自动化部署。
-- **运维监控告警：**Prometheus、cortexmetrics、Grafana、ansible精通。
-- **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装rustFS集群测试调研。
+- **平台工程：**HDFS 联邦与高可用、容量治理、多业务资源分配、故障排查、补丁升级、Spark 作业诊断、监控告警、Linux 集群自动化部署。
+- **运维监控与性能优化：**熟悉大数据平台服务指标体系，具备结合硬件 I/O、网络、CPU、内存等指标开展监控告警、故障定位与性能优化的实战经验；熟练使用 Prometheus、Cortex、Grafana，并具备 Ansible 自动化运维实践。
+- **容器应用：**熟悉容器环境部署，了解k8s运行原理机制。
+- **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装RustFS集群测试调研。
 - **AI 应用：**将 AI Agent 用于日常大数据开发与运维，开发自定义 Skill 接入 AI 工具，诊断优化相关作业。
 - **开发语言：**Java、Scala、Python、Shell。
 
@@ -54,6 +53,7 @@ permalink: /resume.html
 - 基于 Ambari/HDP 搭建并维护 20+ 台服务器的大数据集群，日处理约 1 亿条记录，HDFS 数据规模约 500 TB。
 - 使用 Kafka、Spark Structured Streaming 将数据接入 Hive ODS 层；开发 MongoDB 批量入仓和 MySQL 到 Delta Lake 的增量更新链路。
 - 负责数据仓库 DW/DM 层开发，交付商家对账、BI 报表及准实时大屏的数据链路，支持老乡鸡、吉野家等商家。
+- 应用技术hdfs、yarn、hive、spark、ZooKeeper、presto、azkaban
 
 ### 阿里游戏｜高级 Java 工程师
 
@@ -61,12 +61,14 @@ permalink: /resume.html
 
 - 参与游戏数据平台技术选型、搭建和维护，使用 Flume、Kafka、HDFS、HBase 和 XXL-JOB 支撑日志采集、存储与离线任务调度。高峰期日处理日志过亿条，每日新增数据百 GB 级。
 - 开发游戏分析与运营系统，支持用户活跃、留存、流失、充值等指标分析及新游戏接入。
+- 应用技术flume、kafka、Kafka Streams、postgresql、hdfs、HBase、Apache Phoenix、springBoot、nginx、redis
 
 ### 广州酷狗计算机科技有限公司｜Java 后端开发
 
 *2012–2016.08*
 
-- 负责酷狗音乐 App 唱模块的后端接口开发与维护，交付约歌、K 歌大赛、Web 分享及试听等功能；编写 Python 部署脚本。
+- 负责酷狗音乐 App 唱模块的后端接口开发与维护，交付约歌、K歌大赛、Web分享、歌词维护、优质用户筛选、及试听等功能；编写 Python 部署运维脚本。
+- 应用技术springMVC、myBatis、mysql、redis、ssdb、git、nginx、nsq、cdn
 
 ## 教育经历
 

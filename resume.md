@@ -15,18 +15,18 @@ permalink: /resume.html
 ## 个人简介
 
 ---
-8 年大数据平台开发与运维经验，长期负责千节点级 Hadoop 平台稳定性、容量治理与性能优化，具备 HDFS/YARN 故障排查、源码分析及跨版本补丁移植经验。参与维护 1,500+ 节点、100 PB 级平台，通过冷数据分层归档与 HDFS EC 优化减少约 20 PB 存储占用，并推动 YARN 内存弹性治理落地。
+8 年大数据平台开发与运维经验，长期负责千节点级 Hadoop 平台的稳定性保障、容量治理、故障排查与性能优化，参与维护 1,500+ 节点、100 PB 级平台。熟悉 HDFS/YARN 运维及源码分析，能够结合服务指标和硬件 I/O、网络、CPU、内存等指标定位问题，并具备跨版本补丁移植、跨机房迁移和监控告警建设经验。通过冷数据分层归档、压缩格式优化与 HDFS 纠删码（EC）累计减少约 20 PB 存储占用，并推动基于 cgroups 的 YARN 内存弹性治理落地。
 
 ## 专业技能
 
 ---
 
-- **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、Presto、ZooKeeper、Ambari、Ranger、kerberos。
+- **大数据平台：**Hadoop（HDFS、YARN）、Hive、Spark、Kafka、Delta Lake、ZooKeeper、Ambari、MinIO、Trio、Ranger、kerberos。
 - **平台工程：**HDFS 联邦与高可用、容量治理、多业务资源分配、故障排查、补丁升级、Spark 作业诊断、监控告警、Linux 集群自动化部署。
 - **运维监控与性能优化：**熟悉大数据平台服务指标体系，具备结合硬件 I/O、网络、CPU、内存等指标开展监控告警、故障定位与性能优化的实战经验；熟练使用 Prometheus、Cortex、Grafana，并具备 Ansible 自动化运维实践。
 - **数据仓库：**具备数仓建模与 ETL 开发实践经验，熟悉 ODS、DWD、DWS、ADS 分层及常见数据加工流程；目前工作重心在大数据平台架构与运维，数仓开发不是近期主要职责。
 - **容器应用：**熟悉容器环境部署，了解k8s运行原理机制。
-- **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装RustFS集群测试调研。
+- **对象存储：**对象存储的应用，百度bos,阿里oss对接，安装MinIO、RustFS集群测试调研。
 - **AI 应用：**将 AI Agent 用于日常大数据开发与运维，开发自定义 Skill 接入 AI 工具，诊断优化相关作业。
 - **开发语言：**Java、Scala、Python、Shell。
 
@@ -34,7 +34,7 @@ permalink: /resume.html
 
 ---
 
-### 百度（YY 直播）｜数据平台架构和运维
+### 百度（YY直播）｜大数据平台架构和运维
 
 *2021.03–至今*
 
@@ -49,7 +49,7 @@ permalink: /resume.html
 
 
 
-### 餐道信息技术有限公司｜数据开发
+### 餐道信息技术有限公司｜大数据开发
 
 *2018.08–2021.02*
 

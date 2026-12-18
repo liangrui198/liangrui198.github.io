@@ -149,6 +149,7 @@ layout: default
 <div class="resume-toolbar" id="resume-toolbar" hidden>
   <button class="resume-action-button" id="resume-print-button" type="button">打印</button>
   <button class="resume-action-button" id="resume-export-button" type="button">下载 PDF</button>
+  <button class="resume-action-button" id="resume-word-button" type="button">下载 Word</button>
   <p id="resume-export-status" role="status" aria-live="polite"></p>
 </div>
 
@@ -164,8 +165,10 @@ layout: default
     const message = document.getElementById('resume-message');
     const printButton = document.getElementById('resume-print-button');
     const exportButton = document.getElementById('resume-export-button');
+    const wordButton = document.getElementById('resume-word-button');
     const exportStatus = document.getElementById('resume-export-status');
     let pdfLibraryPromise;
+    let docxLibraryPromise;
 
     printButton.addEventListener('click', () => window.print());
 
@@ -206,6 +209,86 @@ layout: default
         exportButton.disabled = false;
       }
     });
+
+    wordButton.addEventListener('click', async () => {
+      wordButton.disabled = true;
+      exportStatus.textContent = '正在生成 Word 文档…';
+
+      try {
+        if (!window.docx) {
+          docxLibraryPromise ||= new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://unpkg.com/docx@8.5.0/build/index.umd.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Word 文档组件加载失败'));
+            document.head.appendChild(script);
+          });
+          await docxLibraryPromise;
+        }
+
+        const { Document, HeadingLevel, Packer, Paragraph, TextRun } = window.docx;
+        const resumeContent = document.getElementById('resume-content');
+        const paragraphs = [];
+
+        resumeContent.querySelectorAll('h1, h2, h3, p, li').forEach((element) => {
+          const isListItem = element.tagName === 'LI';
+          const heading = {
+            H1: HeadingLevel.HEADING_1,
+            H2: HeadingLevel.HEADING_2,
+            H3: HeadingLevel.HEADING_3
+          }[element.tagName];
+          const children = Array.from(element.childNodes).flatMap((node) => collectWordRuns(node));
+
+          if (children.length) {
+            paragraphs.push(new Paragraph({
+              children,
+              ...(heading ? { heading } : {}),
+              ...(isListItem ? { bullet: { level: 0 } } : {})
+            }));
+          }
+        });
+
+        const documentFile = new Document({
+          sections: [{
+            properties: {
+              page: {
+                margin: { top: 850, right: 850, bottom: 850, left: 850 }
+              }
+            },
+            children: paragraphs
+          }]
+        });
+        const blob = await Packer.toBlob(documentFile);
+        const downloadUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement('a');
+        downloadLink.href = downloadUrl;
+        downloadLink.download = '梁瑞-大数据平台架构与运维-简历.docx';
+        downloadLink.click();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        exportStatus.textContent = 'Word 文档已下载。';
+      } catch (error) {
+        exportStatus.textContent = 'Word 导出组件加载失败，请检查网络后重试。';
+      } finally {
+        wordButton.disabled = false;
+      }
+    });
+
+    function collectWordRuns(node, style = {}) {
+      const { TextRun } = window.docx;
+
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent.replace(/\s+/g, ' ');
+        return text ? [new TextRun({ text, bold: style.bold, italics: style.italics })] : [];
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return [];
+
+      const nextStyle = {
+        bold: style.bold || ['B', 'STRONG'].includes(node.tagName),
+        italics: style.italics || ['I', 'EM'].includes(node.tagName)
+      };
+      if (node.tagName === 'BR') return [new TextRun({ text: '', break: 1 })];
+      return Array.from(node.childNodes).flatMap((child) => collectWordRuns(child, nextStyle));
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();

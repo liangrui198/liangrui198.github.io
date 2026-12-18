@@ -22,10 +22,48 @@ layout: default
 
   #resume-content h2,
   #resume-content h3,
-  #resume-content li,
-  .resume-job-block {
+  #resume-content li {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  #resume-content.resume-pdf-export {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  #resume-content.resume-pdf-export h1 {
+    margin-bottom: 7px;
+    font-size: 22px;
+  }
+
+  #resume-content.resume-pdf-export h2 {
+    margin-top: 10px;
+    margin-bottom: 5px;
+    font-size: 15px;
+  }
+
+  #resume-content.resume-pdf-export h3 {
+    margin-top: 8px;
+    margin-bottom: 3px;
+    font-size: 12.5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  #resume-content.resume-pdf-export p,
+  #resume-content.resume-pdf-export ul,
+  #resume-content.resume-pdf-export ol {
+    margin-bottom: 5px;
+  }
+
+  #resume-content.resume-pdf-export li {
+    margin-bottom: 1px;
+    line-height: 1.3;
+  }
+
+  #resume-content.resume-pdf-export hr {
+    margin: 6px 0;
   }
 
   .resume-access h1 {
@@ -169,6 +207,8 @@ layout: default
     exportButton.addEventListener('click', async () => {
       exportButton.disabled = true;
       exportStatus.textContent = '正在生成 PDF…';
+      const resumeContent = document.getElementById('resume-content');
+      resumeContent.classList.add('resume-pdf-export');
 
       try {
         if (!window.html2pdf) {
@@ -184,22 +224,23 @@ layout: default
 
         await window.html2pdf()
           .set({
-            margin: [10, 10, 10, 10],
+            margin: [7, 9, 7, 9],
             filename: '梁瑞-资深大数据平台开发工程师-简历.pdf',
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
+            html2canvas: { scale: 2, useCORS: true, windowWidth: 794 },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
             pagebreak: {
               mode: ['css', 'legacy'],
-              avoid: ['.resume-job-block', 'h2', 'li']
+              avoid: ['h2', 'h3', 'li']
             }
           })
-          .from(document.getElementById('resume-content'))
+          .from(resumeContent)
           .save();
         exportStatus.textContent = 'PDF 已下载。';
       } catch (error) {
         exportStatus.textContent = 'PDF 组件加载失败，请检查网络后重试，或使用“打印”并选择“保存为 PDF”。';
       } finally {
+        resumeContent.classList.remove('resume-pdf-export');
         exportButton.disabled = false;
       }
     });
@@ -217,7 +258,6 @@ layout: default
           document.getElementById('resume-gate').hidden = true;
           document.getElementById('resume-toolbar').hidden = false;
           document.getElementById('resume-content').hidden = false;
-          groupExperienceEntries();
         } else {
           message.textContent = '密码不正确，请重试。';
           passwordInput.select();
@@ -227,26 +267,5 @@ layout: default
       }
     });
 
-    function groupExperienceEntries() {
-      const resumeContent = document.getElementById('resume-content');
-
-      resumeContent.querySelectorAll('h3').forEach((heading) => {
-        if (heading.parentElement.classList.contains('resume-job-block')) return;
-
-        const jobBlock = document.createElement('div');
-        jobBlock.className = 'resume-job-block';
-        heading.before(jobBlock);
-        jobBlock.appendChild(heading);
-
-        let next = jobBlock.nextElementSibling;
-        if (next?.tagName === 'P') {
-          jobBlock.appendChild(next);
-          next = jobBlock.nextElementSibling;
-        }
-        if (next?.tagName === 'UL') {
-          jobBlock.appendChild(next);
-        }
-      });
-    }
   })();
 </script>

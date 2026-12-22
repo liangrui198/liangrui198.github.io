@@ -191,7 +191,7 @@ layout: default
         await window.html2pdf()
           .set({
             margin: [12, 10, 10, 10],
-            filename: '梁瑞-资深大数据平台开发工程师-简历.pdf',
+            filename: '梁瑞-大数据平台开发&运维-简历.pdf',
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -262,7 +262,7 @@ layout: default
         const downloadUrl = URL.createObjectURL(blob);
         const downloadLink = document.createElement('a');
         downloadLink.href = downloadUrl;
-        downloadLink.download = '梁瑞-大数据平台架构与运维-简历.docx';
+        downloadLink.download = '梁瑞-大数据平台开发&运维-简历.docx';
         downloadLink.click();
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
         exportStatus.textContent = 'Word 文档已下载。';

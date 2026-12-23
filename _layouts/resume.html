@@ -20,6 +20,11 @@ layout: default
     font-size: 15px;
   }
 
+  #resume-content.resume-pdf-export {
+    box-sizing: border-box;
+    padding-right: 32px;
+  }
+
   #resume-content h2,
   #resume-content h3,
   #resume-content li {
@@ -175,6 +180,8 @@ layout: default
     exportButton.addEventListener('click', async () => {
       exportButton.disabled = true;
       exportStatus.textContent = '正在生成 PDF…';
+      const resumeContent = document.getElementById('resume-content');
+      resumeContent.classList.add('resume-pdf-export');
 
       try {
         if (!window.html2pdf) {
@@ -200,12 +207,13 @@ layout: default
               avoid: ['h2', 'li']
             }
           })
-          .from(document.getElementById('resume-content'))
+          .from(resumeContent)
           .save();
         exportStatus.textContent = 'PDF 已下载。';
       } catch (error) {
         exportStatus.textContent = 'PDF 组件加载失败，请检查网络后重试，或使用“打印”并选择“保存为 PDF”。';
       } finally {
+        resumeContent.classList.remove('resume-pdf-export');
         exportButton.disabled = false;
       }
     });
